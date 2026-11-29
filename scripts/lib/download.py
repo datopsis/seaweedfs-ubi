@@ -64,10 +64,17 @@ def pull_image(runtime: str, reference: str) -> None:
     if not re.search(r"@sha256:[0-9a-f]{64}$", reference):
         raise DownloadError("image download requires a SHA-256 digest reference")
 
+    argv = [runtime, "pull", "--quiet"]
+    if Path(runtime).name == "podman":
+        help_result = subprocess.run(
+            [runtime, "pull", "--help"], capture_output=True, text=True, check=True
+        )
+        # Older Podman has no --retry option. Disable nested retries wherever
+        # the runtime exposes it; the outer bound remains three pull calls.
+        if "--retry " in help_result.stdout:
+            argv.append("--retry=0")
+
     def attempt():
-        argv = [runtime, "pull", "--quiet"]
-        if Path(runtime).name == "podman":
-            argv.append("--retry=0")  # Keep the total bound here, not nested retries.
         result = subprocess.run(argv + [reference], capture_output=True, text=True, check=False)
         if result.returncode == 0:
             return

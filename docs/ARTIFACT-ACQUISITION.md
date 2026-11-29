@@ -208,7 +208,8 @@ connection errors, timeouts, HTTP 429 and 5xx. Other 4xx and integrity failures
 are terminal. There is no mirror. JSON responses check their size when supplied
 and registry SHA-256 when supplied. Digest-pinned OCI pulls retain the runtime's
 manifest/layer size and SHA-256 verification on each attempt; Podman's internal
-pull retry is disabled so attempts do not multiply. A successful pull still must
+pull retry is disabled where the installed version supports that option; older
+versions without the option use at most three outer pull calls. A successful pull still must
 pass extraction and the locked binary size/SHA-256, ELF and commit checks before
 admission. Mocked transport tests cover retries, exhaustion, terminal HTTP and
 integrity failures, and digest-only references.

@@ -53,8 +53,8 @@ SHA-256, including alternate upgrade-baseline locks.
 
 ## Verification and limits
 
-Final-head native CI evidence and paired vulnerability evaluator results are
-pending. No exemption, human sign-off, or release approval is recorded.
+Native CI and paired vulnerability evaluator results are recorded in
+[PR #88](https://github.com/datopsis/seaweedfs-ubi/pull/88). No exemption, human sign-off, or release approval is recorded.
 
 The existing native AMD64/ARM64 jobs exercise restricted runtime, authenticated
 S3, TLS, inter-component configuration, observability, state survival,

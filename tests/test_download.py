@@ -63,11 +63,23 @@ class DownloadTests(unittest.TestCase):
     def test_container_pull_retry_policy_and_digest_binding(self):
         reference = "example.test/image@sha256:" + "a" * 64
         for detail, attempts in (("HTTP 429", 3), ("status code: 503", 3), ("connection reset", 3), ("i/o timeout", 3), ("status code: 404", 1), ("HTTP 403 timeout", 1), ("digest mismatch", 1), ("size mismatch", 1), ("unknown error", 1)):
-            with self.subTest(detail=detail), patch("download.subprocess.run", return_value=subprocess.CompletedProcess([], 1, "", detail)) as network, patch("download.time.sleep"):
+            with self.subTest(detail=detail), patch("download.subprocess.run", side_effect=[subprocess.CompletedProcess([], 0, "--retry uint", "")] + [subprocess.CompletedProcess([], 1, "", detail)] * attempts) as network, patch("download.time.sleep"):
                 with self.assertRaises((download.DownloadError, urllib.error.URLError)):
                     download.pull_image("podman", reference)
-                self.assertEqual(network.call_count, attempts)
+                self.assertEqual(network.call_count, attempts + 1)
                 self.assertEqual(network.call_args.args[0], ["podman", "pull", "--quiet", "--retry=0", reference])
+
+    def test_older_podman_without_retry_option(self):
+        reference = "example.test/image@sha256:" + "a" * 64
+        with patch("download.subprocess.run", side_effect=[
+            subprocess.CompletedProcess([], 0, "--quiet", ""),
+            subprocess.CompletedProcess([], 1, "", "HTTP 503"),
+            subprocess.CompletedProcess([], 0, "", ""),
+        ]) as network, patch("download.time.sleep") as sleep:
+            download.pull_image("podman", reference)
+            self.assertEqual(network.call_count, 3)  # One local help call, two pulls.
+            self.assertEqual(network.call_args.args[0], ["podman", "pull", "--quiet", reference])
+            sleep.assert_called_once_with(1)
 
     def test_mutable_reference_never_reaches_network(self):
         with patch("download.subprocess.run") as network:
