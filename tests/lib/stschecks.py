@@ -191,6 +191,7 @@ class Run:
         self.setup = found["setup"]
         self.vendor = found["vendor"]
         self.outsider = found["outsider"]
+        self.content_b = b""
 
     # ---- helpers ------------------------------------------------------------
 
@@ -300,6 +301,7 @@ class Run:
         self.expect("iam: the vendor cannot read through the IAM API", reply, 403, "AccessDenied")
 
     def scoped(self, content: dict[str, bytes]) -> dict[str, str] | None:
+        self.content_b = content["b"]
         reply, creds = assume_role(
             self.vendor, table_policy(self.bucket, TABLE_A, READ_WRITE_DELETE), session="table-a")
         if not self.expect("vend: the vendor assumes the role with a table A session policy",
@@ -379,27 +381,33 @@ class Run:
             "POST", self.path(TABLE_A, key), query=(("uploadId", upload_id),), body=body), 200)
 
     def unverified_body_under_vending(self, session: Principal) -> None:
-        """PR 1's attack, replayed with vended credentials.
+        """PR 1's DeleteObjects body swap, replayed with vended credentials.
 
-        The DeleteObjects body is still not bound to the signature, so the
-        swapped request is accepted at the signature layer. The difference is
-        whose authority it carries: the session's, which ends at table A.
+        Expected on the locked release: the whole request is refused with
+        400 XAmzContentSHA256Mismatch, and table B is unchanged.
         """
         a_key, b_key = f"{TABLE_A}victim.txt", f"{TABLE_B}victim.txt"
         signed = session.wire("POST", f"/{self.bucket}", query=(("delete", ""),),
                               body=delete_body(a_key))
         swapped = self.endpoint.send(replace(signed, body=delete_body(b_key)))
         deleted, errors = delete_result(swapped.body)
-        survivor = self.truth(TABLE_B, "victim.txt")
-        if swapped.status == 200 and not deleted and errors == [(b_key, "AccessDenied")] \
-                and survivor.status == 200:
+        victim = self.truth(TABLE_B, "victim.txt")
+        data = self.truth(TABLE_B, "data.txt")
+        table_b_intact = (victim.status == 200 and victim.body == b"victim"
+                          and data.status == 200 and data.body == self.content_b)
+        rejected = (swapped.status == 400 and swapped.code == "XAmzContentSHA256Mismatch"
+                    and not deleted and not errors)
+        if table_b_intact and rejected:
             self.checks.ok("unverified component: a table A DeleteObjects signature with its body "
-                           "swapped for a table B key deletes nothing (per-key AccessDenied)")
+                           "swapped for a table B key is rejected (400 XAmzContentSHA256Mismatch) "
+                           "and table B is unchanged")
         else:
             self.checks.bad(
-                "unverified component: a swapped DeleteObjects body cannot reach table B",
-                f"HTTP {swapped.status}, deleted {deleted}, errors {errors}, "
-                f"table B object answers HTTP {survivor.status}")
+                "unverified component: a swapped DeleteObjects body is rejected and cannot reach "
+                "table B",
+                f"HTTP {swapped.status} {swapped.code}, deleted {deleted}, errors {errors}",
+                f"table B victim HTTP {victim.status} ({len(victim.body)} bytes), "
+                f"table B data HTTP {data.status}; intact={table_b_intact}")
         honest = self.endpoint.send(signed)
         deleted, errors = delete_result(honest.body)
         if honest.status == 200 and deleted == [a_key] and not errors:
