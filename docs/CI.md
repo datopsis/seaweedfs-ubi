@@ -57,6 +57,12 @@ must remain independently reviewable.
 
 ## Native image matrix
 
+The pinned Syft step retains SPDX inventories for the native UBI Minimal trust
+source and UBI Micro runtime base alongside the final image SBOM in each
+`development-image-<architecture>-spdx` artifact. It records each base's libgcc
+version without changing the base contents. The selected base index and
+architecture digests are documented in [the upgrade record](UPGRADE-4.55.md).
+
 The native matrix uses `ubuntu-24.04` for AMD64 and `ubuntu-24.04-arm` for
 ARM64. Each job checks `uname -m` before acquisition, and checks the assembled
 image architecture before running it. The jobs do not install emulators.

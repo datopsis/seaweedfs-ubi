@@ -25,6 +25,43 @@ Consumer-visible STS/IAM evaluation changes above require Phase D qualification.
 The Phase A work remains in #81, after #82 and this upgrade merge under
 coordinator review. This PR does not qualify either phase.
 
+## Coordinator hold and refreshed UBI bases
+
+Coordinator decision, 2026-11-29: keep PR #88 draft until the first official
+SeaweedFS release containing `github.com/apache/thrift >= v0.25.0`, then retarget
+the upgrade to that release. The signed 4.55 binary contains v0.24.0. No module
+bump, binary patch or exemption is permitted (owner rule 2026-11-13).
+#82 and #81 remain deferred until the upgrade can merge.
+
+On 2026-11-29, the `latest` metadata on `registry.access.redhat.com` resolved to
+UBI 9.9 for both inputs. The new index digests are pinned in `Containerfile`;
+builds still fetch by digest only. The registry response SHA-256, each selected
+architecture-manifest SHA-256/size and config SHA-256/size were cross-checked.
+
+| Input | Published version/release | Index digest |
+| --- | --- | --- |
+| ubi-minimal | 9.9/1795198179 | `sha256:08d4c70f1baf6537a0728656cf7942d561e74a35916509d205b6519861266352` |
+| ubi-micro | 9.9/1794478307 | `sha256:dbd325b96bcd432dd42816d31412bdf1dc0fb973b79ed310344bc23c76c068db` |
+
+| Input | Architecture | Manifest digest |
+| --- | --- | --- |
+| ubi-minimal | amd64 | `sha256:2cb89feabb136a960f3e6d34f4bbcdff72404f3a18f43f01920e4a26ef389f18` |
+| ubi-minimal | arm64 | `sha256:2caabd01df9c31b37f61d19e515c9913d77f0a1ece3558d30fed8ed56490914a` |
+| ubi-micro | amd64 | `sha256:6e5529ed4ca394a3cfbed2ea2cff0615b69b401a4e5d66d71364ec380634db10` |
+| ubi-micro | arm64 | `sha256:4d31030f31dbe2c812eef22b8ac14c3ab1ff1bf43303e26e6d36b495aa2c4349` |
+
+CI uses the existing digest-pinned pull helper, offline assembly, source/lock
+provenance checks, and pinned Syft/Grype/Trivy tools. The existing SBOM step also
+retains native SBOMs of both bases and prints their libgcc versions; the final
+image SBOM records the effective runtime RPM set. The measured versions and
+unchanged paired gate result are recorded in [PR #88](https://github.com/datopsis/seaweedfs-ubi/pull/88).
+
+UBI verification here is registry TLS plus content-digest validation; the repo
+has no separate UBI publisher-signature verifier. SeaweedFS Cosign verification
+is unchanged. The SeaweedFS binary lock contains no UBI or RPM pins; its bytes
+are unchanged by this base refresh. This repo lacks per-architecture RPM locks,
+unlike the sibling images; adding them is deferred beyond this PR.
+
 ## Artifact identity and native acquisition
 
 The lock retains `large_disk`, `5BytesOffset`, the 8000GB marker, signed

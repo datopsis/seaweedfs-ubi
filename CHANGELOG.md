@@ -12,6 +12,13 @@ only to published container images; repository-only changes remain under
 
 ### Changed
 
+- Refresh the digest-pinned UBI Minimal and Micro inputs to the current UBI 9.9
+  images. Native CI retains both base SBOMs alongside the final-image SBOM to
+  record installed RPM versions. No package manager or RPM lock is added.
+- Keep the SeaweedFS upgrade draft until the first official release containing
+  `github.com/apache/thrift >= v0.25.0`, then retarget that release. No module
+  bump, binary patch, or exemption is permitted; #82 and #81 remain deferred.
+
 - Upgrade SeaweedFS 4.53 to the official 4.55 release (2026-11-23,
   `a98c9e271`), retaining signed `large_disk` acquisition and native AMD64/ARM64
   locks. Owner decision: select the current release for the `golang.org/x/net`
