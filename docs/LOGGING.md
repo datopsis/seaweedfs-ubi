@@ -1,10 +1,10 @@
 # Logging and metrics
 
-The 4.46 lifecycle observations below are historical. The image now locks 4.53;
-4.53 source still logs the full ID during environment bootstrap and verbose
-config loading, although rejected-key lookup now masks it. Those dedicated
+The 4.46 lifecycle observations below are historical. The image now locks 4.55.
+The historical 4.53 source inspection found that it logs the full ID during
+environment bootstrap and verbose config loading, although rejected-key lookup now masks it. Those dedicated
 lifecycle results have not been requalified, and no sign-off
-is carried forward. See [the upgrade record](UPGRADE-4.53.md).
+is carried forward. See [the upgrade record](UPGRADE-4.55.md).
 
 This image defines an operations profile without turning observability endpoints
 into client-facing services. SeaweedFS server logs are structured JSON by
