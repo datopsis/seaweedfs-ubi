@@ -176,38 +176,42 @@ fallback for an environment where pulling and verifying an image is impractical.
 
 ## Verified evidence for the current lock
 
-The 4.53 `large_disk` lock is a proposal awaiting owner review. Its index
-`sha256:c272ca3b913a8d9f8f843d42553874f70d41ae0611a1bf8e28d80a7da72d7d51` and both architecture manifests verified
-with Cosign v2.6.1 against the recorded workflow identity and GitHub issuer.
-The certificate SHA and GitHub tag API independently agree on
-`4ab66fb76da83700739f5839e62fcaf15fb7d02a`. The Rekor log index is
-`3759071801`.
+The proposed 4.55 `large_disk` lock awaits owner review. Native GitHub Actions
+[run 46301269994](https://github.com/datopsis/seaweedfs-ubi/actions/runs/46301269994)
+ran `scripts/update-lock.py` independently on AMD64 and ARM64. Both verified
+Cosign signatures for the index and both architecture manifests against the
+pinned workflow identity and GitHub issuer, cross-checked the certificate SHA
+against the tag API, and measured identical per-architecture hashes and sizes.
 
-`scripts/update-lock.py` supplied resolution, signature/certificate checks,
-ELF measurement, and lock generation. Podman is blocked locally by the sandbox's
-user-namespace restriction. A temporary acquisition adapter used Skopeo 1.9.3
-`copy --preserve-digests` by signed manifest digest, checked the manifest and
-layer SHA-256 values, and extracted only `/usr/bin/weed`. It used authenticated
-`gh api` for the GitHub tag query after the unauthenticated API was rate-limited.
-This changes the extraction transport, not the verification policy. Native CI
-independently repeated ordinary Podman acquisition on each architecture in
-run 42550436459.
+- Index: `sha256:377f78efc456aada640fda7d44c0584dbc7d4761e1c09331593dbceceeeb6f95`.
+- Commit: `a98c9e27185cf1003eca095761a39973c60734db`.
+- Certificate workflow: `container_release_unified.yml@refs/tags/4.55`.
+- Rekor log index: `4050598466`.
 
 Both binaries have no ELF interpreter or dynamic segment, no needed libraries,
-and no glibc requirement. Go build information reports Go 1.26.10,
-`CGO_ENABLED=0`, and `-tags=5BytesOffset` on both. The native ARM64 execution
-reports `version 8000GB 4.53 4ab66fb76 linux arm64`. Native AMD64 CI
-[run 42550436459](https://github.com/datopsis/seaweedfs-ubi/actions/runs/42550436459)
-executed the digest-verified binary and reports
-`version 8000GB 4.53 4ab66fb76 linux amd64`; that measurement is now recorded
-in the lock. Neither execution used emulation.
+and no glibc requirement. Their native executions report
+`version 8000GB 4.55 a98c9e271 linux amd64` and
+`version 8000GB 4.55 a98c9e271 linux arm64`; neither uses emulation.
+CI image SBOMs identify `stdlib go1.26.11` and `golang.org/x/net v0.62.0` on
+both architectures. CI also records `go version -m` for the admitted binaries.
 
-The 4.53 upstream workflow now enables BuildKit provenance and SBOM generation,
-attests the merged index, and attaches per-platform SPDX attestations. This
-repository verified the image signatures; it has **not** verified those new
-attestation predicates. Tarballs still have only MD5 sidecars. The container
-signature proves publisher identity, not freedom from defects. See the
-[qualification record](UPGRADE-4.53.md).
+The existing acquisition tooling verifies container signatures and certificate
+metadata; upstream provenance/SBOM attestation predicates have not been verified.
+The historical 4.53 publication review above is not a new inspection of 4.55's
+workflows or tarball assets. See [the upgrade record](UPGRADE-4.55.md) for scope,
+final CI evidence, and remaining obligations.
+
+### Download retries
+
+Network operations have at most three attempts, with 1s then 2s backoff for
+connection errors, timeouts, HTTP 429 and 5xx. Other 4xx and integrity failures
+are terminal. There is no mirror. JSON responses check their size when supplied
+and registry SHA-256 when supplied. Digest-pinned OCI pulls retain the runtime's
+manifest/layer size and SHA-256 verification on each attempt; Podman's internal
+pull retry is disabled so attempts do not multiply. A successful pull still must
+pass extraction and the locked binary size/SHA-256, ELF and commit checks before
+admission. Mocked transport tests cover retries, exhaustion, terminal HTTP and
+integrity failures, and digest-only references.
 
 ## Running the gate
 

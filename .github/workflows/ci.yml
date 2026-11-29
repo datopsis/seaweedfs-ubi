@@ -126,18 +126,6 @@ jobs:
           done
           podman version
 
-      # Bootstrap measurements on native runners; remove once the proposed lock is committed.
-      - name: Propose signed 4.55 lock using existing acquisition tooling
-        run: python3 scripts/update-lock.py --tag 4.55
-
-      - name: Retain proposed architecture lock
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: proposed-455-lock-${{ matrix.architecture }}
-          path: artifacts/seaweedfs.lock.json
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Validate reviewed artifact lock
         run: python3 .github/scripts/check_artifact_lock.py artifacts/seaweedfs.lock.json
 
@@ -402,9 +390,33 @@ jobs:
           python3 tests/lib/provenancechecks.py "${inspection}" \
             "${SOURCE_COMMIT}" tests/fixtures/seaweedfs-4.46.lock.json
 
-      - name: Qualify cold 4.46 to 4.53 upgrade and backup rollback
+      - name: Qualify cold 4.46 to 4.55 upgrade and backup rollback
         env:
           UPGRADE_FROM_IMAGE: localhost/seaweedfs-ubi:upgrade-baseline
+        run: bash tests/upgrade.sh
+
+      - name: Acquire and assemble the locked 4.53 upgrade baseline
+        env:
+          LOCK_FILE: ${{ github.workspace }}/tests/fixtures/seaweedfs-4.53.lock.json
+          BUNDLE_DIR: ${{ runner.temp }}/seaweedfs-455-upgrade-baseline
+          IMAGE: localhost/seaweedfs-ubi:upgrade-455-baseline
+        run: |
+          python3 .github/scripts/check_artifact_lock.py "${LOCK_FILE}"
+          bash scripts/fetch-artifacts.sh ${{ matrix.architecture }}
+          bash scripts/build-image.sh ${{ matrix.architecture }}
+
+      - name: Verify 4.53 upgrade baseline provenance against its selected lock
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          inspection="${RUNNER_TEMP}/seaweedfs-455-upgrade-baseline.inspect.json"
+          podman image inspect localhost/seaweedfs-ubi:upgrade-455-baseline > "${inspection}"
+          python3 tests/lib/provenancechecks.py "${inspection}" \
+            "${SOURCE_COMMIT}" tests/fixtures/seaweedfs-4.53.lock.json
+
+      - name: Qualify cold 4.53 to 4.55 upgrade and backup rollback
+        env:
+          UPGRADE_FROM_IMAGE: localhost/seaweedfs-ubi:upgrade-455-baseline
         run: bash tests/upgrade.sh
 
       - name: Record scoped native development evidence

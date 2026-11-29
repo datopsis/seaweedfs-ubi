@@ -43,13 +43,12 @@ and [verification guide](https://docs.sigstore.dev/cosign/verifying/verify/).
 2. Run fixed High/Critical Trivy **and** Grype gates, retain full inventories
    and release-digest-bound SPDX SBOMs, and resolve or formally disposition
    findings under the existing policy. The current development-image scans
-   are report-only and have known fixed High findings; they cannot be reused
+   are report-only; they cannot be reused
    as a passing release gate. The paired-inventory evaluator in
    `tests/lib/vulnerability_gate.py` is available but is not yet connected to
-   candidate admission. The 4.53 upgrade's paired inventories still fail because
-   Trivy reports fixed High CVE-2026-78661 in `golang.org/x/net` v0.61.0, fixed
-   in v0.62.0, on both architectures. The gate wiring commit was excluded;
-   no exception was approved. See [the current triage](GO-VULNERABILITY-TRIAGE.md).
+   candidate admission. The 4.53 inventories are historical;
+   see [4.55 qualification](UPGRADE-4.55.md) for current evaluator results.
+   No exception is approved and release publication remains disabled.
 3. Run both-architecture, real-host, security, and topology qualification
    against the candidate digest. Complete requirements/control mapping,
    independent cyber review, and the SCAP evidence boundary. A single-container
