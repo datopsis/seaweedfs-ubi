@@ -53,9 +53,10 @@ defined in [`docs/README.md`](docs/README.md). Version rules will be defined in
 ## Upstream characteristics that change how this project works
 
 SeaweedFS differs from this organization's RPM-based UBI images, and from
-`lakekeeper-ubi`, in ways that must not be papered over. Every statement below
-was read out of the upstream `4.53` source or release metadata; re-verify each
-one at every version bump.
+`lakekeeper-ubi`, in ways that must not be papered over. The statements below
+come from the historical upstream `4.53` source/release review. The current
+lock selects `4.55`; that historical review is not 4.55 qualification. See
+`docs/UPGRADE-4.55.md` for the owner-scoped release-note review and evidence.
 
 - **Release assets have no RPM, no tarball signature, and no secure checksum manifest.**
   Upstream publishes release tarballs on GitHub with a `.md5` sidecar per asset

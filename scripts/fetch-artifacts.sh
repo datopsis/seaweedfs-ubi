@@ -154,7 +154,7 @@ main() {
 			die "cosign could not verify the ${arch} manifest ${manifest_digest}"
 		note "  verified: manifest ${manifest_digest}"
 
-		"$CONTAINER_RUNTIME" pull --quiet "${repository}@${manifest_digest}" >/dev/null ||
+		"$PYTHON" "${REPO_ROOT}/scripts/lib/download.py" "$CONTAINER_RUNTIME" "${repository}@${manifest_digest}" ||
 			die "could not pull ${repository}@${manifest_digest}"
 
 		destination="${BUNDLE_DIR}/${arch}"
