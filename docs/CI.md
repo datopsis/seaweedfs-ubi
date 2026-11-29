@@ -6,12 +6,11 @@ runners for the reviewed development image. It is not release-image, RHEL,
 OpenShift, multi-host, vulnerability-gate, release-SBOM, provenance, or signing
 evidence.
 
-The 4.53 upgrade still cannot enable the image gate: both native Trivy reports
-contain fixed High CVE-2026-78661 in `golang.org/x/net` v0.61.0 (fix v0.62.0).
-The paired evaluator rejects both downloaded report pairs; its wiring commit
-is excluded. Grype reports no primary High/Critical records. See the complete
-[before/after triage](GO-VULNERABILITY-TRIAGE.md). Historical inventory counts
-below describe their linked runs, not the current image.
+The 4.53 inventories are historical. The current 4.55 upgrade, shipped Go
+build version and paired evaluator results are recorded in
+[UPGRADE-4.55.md](UPGRADE-4.55.md). Image inventories remain report-only in
+this workflow; a green matrix does not mean the vulnerability evaluator admits
+the image. There are no new exceptions or gate changes.
 
 ## Triggers and authority
 
@@ -58,13 +57,19 @@ must remain independently reviewable.
 
 ## Native image matrix
 
+The pinned Syft step retains SPDX inventories for the native UBI Minimal trust
+source and UBI Micro runtime base alongside the final image SBOM in each
+`development-image-<architecture>-spdx` artifact. It records each base's libgcc
+version without changing the base contents. The selected base index and
+architecture digests are documented in [the upgrade record](UPGRADE-4.55.md).
+
 The native matrix uses `ubuntu-24.04` for AMD64 and `ubuntu-24.04-arm` for
 ARM64. Each job checks `uname -m` before acquisition, and checks the assembled
 image architecture before running it. The jobs do not install emulators.
 
-Each native job also acquires the signed historical 4.46 lock fixture, builds
-it with the current packaging, and exercises the cold upgrade and complete
-backup rollback described in [the upgrade record](UPGRADE-4.53.md). This is a
+Each native job also acquires the signed historical 4.46 and 4.53 lock fixtures,
+builds them with the current packaging, and exercises each cold upgrade and complete
+backup rollback described in [the upgrade record](UPGRADE-4.55.md). This is a
 one-host, LevelDB2 development test, not a rolling or multi-filer upgrade claim.
 
 After all native suites pass, each job retains a machine-readable development
@@ -106,7 +111,8 @@ replace the image-level Grype and Trivy inventories. The [Go triage record](GO-V
 records the first pinned run and its newly surfaced module-level findings.
 
 Every native job then runs the restricted-runtime smoke, separated-role cluster,
-authenticated S3 and multipart, S3 TLS, inter-component security, observability,
+authenticated S3 and multipart, SigV4 signature coverage, adversarial STS
+credential vending, S3 TLS, inter-component security, observability,
 state-survival, one-host replication, bounded resource-exhaustion, and cold
 backup/restore suites. These retain their individual scope limits: the
 one-host replication test is not multi-node durability evidence, and a bounded

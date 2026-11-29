@@ -139,6 +139,11 @@ jobs:
           check-latest: false
           cache: false
 
+      - name: Record shipped binary Go build information
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: go version -m ".artifact-bundle/${ARCHITECTURE}/weed"
+
       - name: Install pinned govulncheck
         env:
           GOBIN: ${{ runner.temp }}/govulncheck-bin
@@ -228,11 +233,31 @@ jobs:
           "${SYFT_CMD}" "oci-archive:${archive}" -o "spdx-json=${sbom}"
           python3 tests/lib/spdxchecks.py "${sbom}"
 
+          # Inventory the exact native base bytes already pulled for assembly.
+          # Reuse the pinned Syft tool and retain these alongside the final SBOM.
+          for base in UBI_MINIMAL UBI_MICRO; do
+            reference="$(sed -n "s/^ARG ${base}=//p" Containerfile)"
+            base_archive="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.${base}.tar"
+            base_sbom="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.${base}.spdx.json"
+            podman save --format oci-archive --output "${base_archive}" "${reference}"
+            "${SYFT_CMD}" "oci-archive:${base_archive}" -o "spdx-json=${base_sbom}"
+            python3 - "${base}" "${base_sbom}" <<'PYTHON'
+          import json, sys
+          document = json.load(open(sys.argv[2], encoding="utf-8"))
+          packages = [p for p in document["packages"] if p["name"] == "libgcc"]
+          assert len(packages) == 1, "expected one libgcc package in base SBOM"
+          print(sys.argv[1], "libgcc", packages[0]["versionInfo"])
+          PYTHON
+            rm -- "${base_archive}"
+          done
+
       - name: Retain native image SPDX SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: development-image-${{ matrix.architecture }}-spdx
-          path: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.spdx.json
+          path: |
+            ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.spdx.json
+            ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.UBI_*.spdx.json
           if-no-files-found: error
           retention-days: 14
 
@@ -345,6 +370,13 @@ jobs:
       - name: Qualify authenticated S3 and multipart
         run: bash tests/s3.sh
 
+      - name: Measure SigV4 signature coverage for remote signing
+        run: bash tests/signature-coverage.sh
+
+      - name: Qualify STS credential vending adversarially
+        if: ${{ !cancelled() }}
+        run: bash tests/sts.sh
+
       - name: Qualify client-facing TLS
         run: bash tests/s3-tls.sh
 
@@ -385,9 +417,33 @@ jobs:
           python3 tests/lib/provenancechecks.py "${inspection}" \
             "${SOURCE_COMMIT}" tests/fixtures/seaweedfs-4.46.lock.json
 
-      - name: Qualify cold 4.46 to 4.53 upgrade and backup rollback
+      - name: Qualify cold 4.46 to 4.55 upgrade and backup rollback
         env:
           UPGRADE_FROM_IMAGE: localhost/seaweedfs-ubi:upgrade-baseline
+        run: bash tests/upgrade.sh
+
+      - name: Acquire and assemble the locked 4.53 upgrade baseline
+        env:
+          LOCK_FILE: ${{ github.workspace }}/tests/fixtures/seaweedfs-4.53.lock.json
+          BUNDLE_DIR: ${{ runner.temp }}/seaweedfs-455-upgrade-baseline
+          IMAGE: localhost/seaweedfs-ubi:upgrade-455-baseline
+        run: |
+          python3 .github/scripts/check_artifact_lock.py "${LOCK_FILE}"
+          bash scripts/fetch-artifacts.sh ${{ matrix.architecture }}
+          bash scripts/build-image.sh ${{ matrix.architecture }}
+
+      - name: Verify 4.53 upgrade baseline provenance against its selected lock
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          inspection="${RUNNER_TEMP}/seaweedfs-455-upgrade-baseline.inspect.json"
+          podman image inspect localhost/seaweedfs-ubi:upgrade-455-baseline > "${inspection}"
+          python3 tests/lib/provenancechecks.py "${inspection}" \
+            "${SOURCE_COMMIT}" tests/fixtures/seaweedfs-4.53.lock.json
+
+      - name: Qualify cold 4.53 to 4.55 upgrade and backup rollback
+        env:
+          UPGRADE_FROM_IMAGE: localhost/seaweedfs-ubi:upgrade-455-baseline
         run: bash tests/upgrade.sh
 
       - name: Record scoped native development evidence

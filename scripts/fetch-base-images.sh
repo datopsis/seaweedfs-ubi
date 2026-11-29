@@ -41,7 +41,7 @@ main() {
 		*) die "${name} is not pinned by digest: ${image}" ;;
 		esac
 		printf 'Pulling %s\n' "$image"
-		"$CONTAINER_RUNTIME" pull --quiet "$image" >/dev/null ||
+		python3 "${REPO_ROOT}/scripts/lib/download.py" "$CONTAINER_RUNTIME" "$image" ||
 			die "could not pull ${image}"
 	done
 

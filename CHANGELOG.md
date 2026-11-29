@@ -10,7 +10,56 @@ only to published container images; repository-only changes remain under
 
 ## [Unreleased]
 
+### Added
+
+- Document remote signing as a supported feature with a measured limit, per
+  the 2026-11-11 owner decision: a how-to for Lakekeeper and PyIceberg, and
+  intended-flow, attack-flow, and trust-boundary diagrams. A new native-CI
+  suite, `tests/signature-coverage.sh`, changes one SigV4 canonical-request
+  component at a time after signing on the separated-role topology. SeaweedFS
+  4.53 rejects changed methods, paths, queries, signed headers, added unsigned
+  `x-amz-*` headers, declared payload hashes, and `PutObject`/`UploadPart`
+  bodies. It accepts a replaced `DeleteObjects` body and deletes another
+  table's objects, so remote signing is **not** a table-isolation control on
+  SeaweedFS. That case is kept as an exact-outcome canary. The security policy,
+  threat model (TM-16), control worksheet, and support matrix record the limit.
+
+- Qualify IAM/STS credential vending in the separated-role production profile
+  and classify it as a supported feature (owner decision, 2026-11-11). The new
+  native-CI suite `tests/sts.sh` serves STS only on the TLS S3 listener and
+  asserts exact outcomes for table-prefix, read-only, and role/session-policy
+  intersection scoping, trust-policy refusals, token tampering and forgery,
+  expiry after `DurationSeconds`, restart persistence, signing-key rotation,
+  and PR 1's swapped `DeleteObjects` body, which deletes nothing under a vended
+  session. `docs/STS.md` explains why it isolates tables, how to configure it
+  with Lakekeeper, its assumptions and limits (no revocation API in 4.53), and
+  operations, with architecture and sequence diagrams.
+
 ### Changed
+
+- Without `-iam.config`, the S3 role and `mini` now disable upstream's
+  embedded IAM API and implicit STS (`-iam=false`, `-s3.iam=false`) unless the
+  flag is passed, because 4.53 starts STS whenever any signing key is
+  available. With `-iam.config` the IAM route stays on, because 4.53 needs it to
+  verify SDK-shaped `AssumeRole`, and is pinned read-only. `-iam.config` or an
+  enabled `-iam` without `-cert.file`/`-key.file` is refused unless
+  `SEAWEEDFS_UBI_ALLOW_PLAINTEXT_STS=true`.
+- Refresh the digest-pinned UBI Minimal and Micro inputs to the current UBI 9.9
+  images. Native CI retains both base SBOMs alongside the final-image SBOM to
+  record installed RPM versions. No package manager or RPM lock is added.
+- Keep the SeaweedFS upgrade draft until the first official release containing
+  `github.com/apache/thrift >= v0.25.0`, then retarget that release. No module
+  bump, binary patch, or exemption is permitted; #82 and #81 remain deferred.
+
+- Upgrade SeaweedFS 4.53 to the official 4.55 release (2026-11-23,
+  `a98c9e271`), retaining signed `large_disk` acquisition and native AMD64/ARM64
+  locks. Owner decision: select the current release for the `golang.org/x/net`
+  v0.62 module fix and STS/IAM policy evaluation changes (#12665, #12762,
+  #12895, #12699). Phase D catalog credential vending will be qualified on 4.55.
+  See [qualification](docs/UPGRADE-4.55.md) for evidence and limits.
+- Bound artifact transport retries to three attempts with backoff for connection
+  errors, timeouts, HTTP 429 and 5xx; other 4xx and integrity failures fail closed.
+  Digest/size verification remains mandatory, with no mirror fallback.
 
 - Upgrade the locked SeaweedFS binary from 4.46 to 4.53, retaining `large_disk`
   and verified-container acquisition. See [qualification](docs/UPGRADE-4.53.md).
