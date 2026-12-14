@@ -69,6 +69,12 @@ class ProfileTests(unittest.TestCase):
             return {'Topology': {'Free': free, 'DataCenters': [
                 {'Racks': [{'DataNodes': [{'Url': url, 'Max': 10}]}]}]}}
         self.assertTrue(registered_capacity(topology(7)))
+        internal_only = topology(2)
+        internal_only['Topology']['Layouts'] = [
+            {'collection': '', 'writables': list(range(143, 150))},
+            {'collection': '_meta', 'writables': [141]},
+        ]
+        self.assertFalse(registered_capacity(internal_only))
         for document in ({}, {'Topology': {'Free': 10}}, topology(6),
                          topology('7'), topology(True), topology(10, 'foreign:8080')):
             self.assertFalse(registered_capacity(document))

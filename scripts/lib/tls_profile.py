@@ -57,7 +57,9 @@ def arguments(role):
     common = [role, '-ip.bind=0.0.0.0']
     return common + {
         'master': ['-ip=master', '-mdir=/data'],
-        'volume': ['-ip=volume', '-dir=/data', '-mserver=master:9333', '-max=10'],
+        # Internal default/_meta layouts may use two seven-volume batches.
+        # Reserve another batch for a test bucket and bounded headroom.
+        'volume': ['-ip=volume', '-dir=/data', '-mserver=master:9333', '-max=32'],
         'filer': ['-ip=filer', '-master=master:9333', '-defaultStoreDir=/data', '-maxMB=1'],
         's3': ['-filer=filer:8888', f'-config={ROOT}/s3.json',
                f'-cert.file={ROOT}/http.crt', f'-key.file={ROOT}/http.key',

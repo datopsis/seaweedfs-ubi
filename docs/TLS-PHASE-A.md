@@ -94,8 +94,8 @@ on head `debd1133497fccabe9b3019fdf452c400dde0f38`, ARM64 logged:
 - 14:17:53: volume 190 was deleted; `tls-29` created/registered volume 191, again
   only one of seven, immediately followed by `No writable volumes` and HTTP 500.
 
-This is not evidence that the volume server had never registered. The fixture
-has ten volume slots. Its expected-failure object path could create a bucket
+This is not evidence that the volume server had never registered. The original fixture
+had ten volume slots. Its expected-failure object path could create a bucket
 and allocate collection volumes, then raise before bucket deletion. Those
 synthetic collections survived the negative, reducing capacity for later
 positive controls. The fix tracks buckets after successful creation and cleans
@@ -129,3 +129,28 @@ matrix are not yet qualified. Real TLS AssumeRole belongs to held #80.
 Required S3 client certificates are not uniformly exposed by external clients.
 TLS does not add S3 user/tenant authorization to filer/volume APIs; private
 network isolation remains mandatory. See [SECURITY.md](../SECURITY.md#phase-a-grpc-identity-qualification).
+
+## Follow-up capacity evidence
+
+[Run 49310439614](https://github.com/datopsis/seaweedfs-ubi/actions/runs/49310439614)
+at head `bc73836cbcbdd4e025543d5b62063d3a25ab2004` passed ARM64 TLS:
+193 PASS observations and one exact CANARY, including all three native hostname
+rejections and restored controls; cleanup completed. Ordinary native jobs,
+scanner gates and reconciliation passed on both architectures.
+
+AMD64 correctly failed the explicit readiness guard before native hostname
+mutations. Its retained master topology was `Max=10`, `Free=2`, `Volumes=8`,
+with registered `volume:8080`. Seven writable volumes belonged to the unnamed
+internal collection (143–149), and one to `_meta` (141). These were not the
+synthetic failed-control buckets. They remained after the bounded readiness
+wait. Thus bucket leakage was an additional fixture defect, not the complete
+capacity diagnosis; this was real fixture slot exhaustion, not a delayed
+volume registration or a condition fixed by waiting longer.
+
+The fixture budget is now a bounded **32 volume slots**: room for two internal
+seven-volume growth batches, one seven-volume test collection, and headroom.
+The >=7-free-slot readiness requirement, cleanup checks, write-once controls,
+listener/role allowlists, hostname verification, negative assertions and canary
+are unchanged. This adjusts test capacity, not a runtime image policy or a
+storage-exhaustion assertion; the separate exhaustion suite is unchanged.
+Fresh CI must qualify both architectures at the revised head.

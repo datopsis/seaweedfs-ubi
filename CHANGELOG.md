@@ -40,7 +40,8 @@ only to published container images; repository-only changes remain under
   wrong-SAN rejection and restored valid controls. Record the upstream per-target
   gap as an exact-outcome canary and documented interim trust, per owner policy.
   Clean up failed-control buckets and wait for registered storage capacity before
-  positive object controls.
+  positive object controls. Budget bounded fixture volume slots for internal
+  layouts as well as object-test collections.
 
 - Gate native Trivy and Grype HIGH/CRITICAL fixes on availability in the exact
   pinned UBI base's repositories for each architecture. Defer only RPM fixes
