@@ -46,16 +46,11 @@ only to published container images; repository-only changes remain under
 - Refresh the digest-pinned UBI Minimal and Micro inputs to the current UBI 9.9
   images. Native CI retains both base SBOMs alongside the final-image SBOM to
   record installed RPM versions. No package manager or RPM lock is added.
-- Keep the SeaweedFS upgrade draft until the first official release containing
-  `github.com/apache/thrift >= v0.25.0`, then retarget that release. No module
-  bump, binary patch, or exemption is permitted; #82 and #81 remain deferred.
-
-- Upgrade SeaweedFS 4.53 to the official 4.55 release (2026-11-23,
-  `a98c9e271`), retaining signed `large_disk` acquisition and native AMD64/ARM64
-  locks. Owner decision: select the current release for the `golang.org/x/net`
-  v0.62 module fix and STS/IAM policy evaluation changes (#12665, #12762,
-  #12895, #12699). Phase D catalog credential vending will be qualified on 4.55.
-  See [qualification](docs/UPGRADE-4.55.md) for evidence and limits.
+- Upgrade to SeaweedFS 4.57 (security and dependency fixes), released
+  2026-12-07 at `7ccf7eddd`, retaining signed `large_disk` acquisition and native
+  AMD64/ARM64 locks. Owner decision 2026-12-14 supersedes the earlier hold.
+  No module override, binary patch, or exemption is permitted.
+  See [qualification](docs/UPGRADE-4.57.md) for evidence and limits.
 - Bound artifact transport retries to three attempts with backoff for connection
   errors, timeouts, HTTP 429 and 5xx; other 4xx and integrity failures fail closed.
   Digest/size verification remains mandatory, with no mirror fallback.
@@ -71,6 +66,9 @@ only to published container images; repository-only changes remain under
   changing the binary or defaults. Owner vulnerability review remains pending.
 
 ### Fixed
+
+- Disable and guard 4.57 standalone MQ broker startup to preserve the supported
+  listener boundary. Refresh both UBI 9.9 base pins for the published glibc fixes.
 
 - Label every assembled image with the exact selected artifact-lock file's
   SHA-256 and require this repository's full source commit for its revision.

@@ -3,14 +3,15 @@
 CI runs deterministic repository validation and a native image matrix on AMD64
 and ARM64. A green matrix demonstrates the listed tests on GitHub-hosted Ubuntu
 runners for the reviewed development image. It is not release-image, RHEL,
-OpenShift, multi-host, vulnerability-gate, release-SBOM, provenance, or signing
+OpenShift, multi-host, release-SBOM, provenance, or signing
 evidence.
 
-The 4.53 inventories are historical. The current 4.55 upgrade, shipped Go
+The 4.53 inventories are historical. The current 4.57 upgrade, shipped Go
 build version and paired evaluator results are recorded in
-[UPGRADE-4.55.md](UPGRADE-4.55.md). Image inventories remain report-only in
-this workflow; a green matrix does not mean the vulnerability evaluator admits
-the image. There are no new exceptions or gate changes.
+[UPGRADE-4.57.md](UPGRADE-4.57.md). Each native job runs the unchanged paired
+vulnerability evaluator against its complete Grype and Trivy reports before the
+runtime suites. A rejection fails the native matrix. #82 adds repository-aware
+RPM fix availability; no exception is introduced here.
 
 ## Triggers and authority
 
@@ -61,7 +62,7 @@ The pinned Syft step retains SPDX inventories for the native UBI Minimal trust
 source and UBI Micro runtime base alongside the final image SBOM in each
 `development-image-<architecture>-spdx` artifact. It records each base's libgcc
 version without changing the base contents. The selected base index and
-architecture digests are documented in [the upgrade record](UPGRADE-4.55.md).
+architecture digests are documented in [the upgrade record](UPGRADE-4.57.md).
 
 The native matrix uses `ubuntu-24.04` for AMD64 and `ubuntu-24.04-arm` for
 ARM64. Each job checks `uname -m` before acquisition, and checks the assembled
@@ -69,7 +70,7 @@ image architecture before running it. The jobs do not install emulators.
 
 Each native job also acquires the signed historical 4.46 and 4.53 lock fixtures,
 builds them with the current packaging, and exercises each cold upgrade and complete
-backup rollback described in [the upgrade record](UPGRADE-4.55.md). This is a
+backup rollback described in [the upgrade record](UPGRADE-4.57.md). This is a
 one-host, LevelDB2 development test, not a rolling or multi-filer upgrade claim.
 
 After all native suites pass, each job retains a machine-readable development

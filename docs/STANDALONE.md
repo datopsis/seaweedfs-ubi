@@ -1,8 +1,8 @@
 # Standalone `mini` for local development
 
-The 4.46 lifecycle observations below are historical. The image now locks 4.55;
+The 4.46 lifecycle observations below are historical. The image now locks 4.57;
 those dedicated lifecycle results have not been requalified, and no sign-off
-is carried forward. See [the upgrade record](UPGRADE-4.55.md).
+is carried forward. See [the upgrade record](UPGRADE-4.57.md).
 
 Status: development guide, not a released or production-qualified deployment.
 The local lifecycle test observed object bytes and a shell-created filer
@@ -131,3 +131,8 @@ Never use `down -v` on a profile whose data you want to retain: it removes the
 named volume. A persistent volume is not a backup, and `mini` has no qualified
 backup, replication, host-loss recovery, or production posture. Use the
 separated-role profile and its distinct qualification work for those claims.
+
+SeaweedFS 4.57 enables an MQ broker by default in `mini`. This image forces
+`-mq.broker=false` and refuses explicit enablement, including duplicate flags.
+The broker is outside the supported standalone boundary; port 17777 must remain
+absent in the native listener test.

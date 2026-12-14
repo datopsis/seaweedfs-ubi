@@ -259,6 +259,10 @@ main() {
 		-e SEAWEEDFS_UBI_STANDALONE=true -e AWS_ACCESS_KEY_ID=smoke-key \
 		-e AWS_SECRET_ACCESS_KEY=smoke-secret -- mini -dir=/data -webdav=false --webdav=true
 
+	expect_refusal "mini cannot enable the MQ broker using a later duplicate flag" "outside this image's supported boundary" \
+		-e SEAWEEDFS_UBI_STANDALONE=true -e AWS_ACCESS_KEY_ID=smoke-key \
+		-e AWS_SECRET_ACCESS_KEY=smoke-secret -- mini -dir=/data -mq.broker=false --mq.broker=true
+
 	# ---- toggles fail closed --------------------------------------------------
 	expect_refusal "an unrecognised boolean is refused, not ignored" "not true or false" \
 		-e SEAWEEDFS_UBI_REQUIRE_S3_AUTH=yes -- s3

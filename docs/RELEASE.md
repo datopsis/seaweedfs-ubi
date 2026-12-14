@@ -47,7 +47,7 @@ and [verification guide](https://docs.sigstore.dev/cosign/verifying/verify/).
    as a passing release gate. The paired-inventory evaluator in
    `tests/lib/vulnerability_gate.py` is available but is not yet connected to
    candidate admission. The 4.53 inventories are historical;
-   see [4.55 qualification](UPGRADE-4.55.md) for current evaluator results.
+   see [4.57 qualification](UPGRADE-4.57.md) for current evaluator results.
    No exception is approved and release publication remains disabled.
 3. Run both-architecture, real-host, security, and topology qualification
    against the candidate digest. Complete requirements/control mapping,
