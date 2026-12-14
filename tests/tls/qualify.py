@@ -401,6 +401,10 @@ class Qualification:
                     self.start(role)
                     self.positive(role, grpc)
                     self.positive(role, grpc, True)
+            # Recreate every client after address churn so a cached resolver or
+            # gRPC connection to a removed container cannot mask the restored
+            # certificate control. The signed object control must still pass.
+            self.start_all()
             self.roundtrip()
 
     def native_target_policy(self):

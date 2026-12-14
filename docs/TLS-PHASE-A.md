@@ -181,3 +181,22 @@ acceptance is separate from curl's strict rejection of the same leaf.
 
 See [SECURITY.md](../SECURITY.md#phase-a-native-grpc-identity-blocker) for pinned
 source references and the native-policy limitation.
+
+## 4.57 first native results
+
+[Run 49300073189](https://github.com/datopsis/seaweedfs-ubi/actions/runs/49300073189)
+tested head `779851d4bcb375f4e8a4a8fc76337945b46de207`.
+AMD64 recorded 164 PASS observations, including all three native wrong-SAN
+rejections and three restored valid controls. S3-to-master discovery then
+failed: expected `DISCOVERED`, actual `REJECTED`, with the exact native
+`AuthenticateServer: untrusted server identity [master master]` diagnostic.
+That is a real unmet target-policy requirement, not a passing canary.
+
+ARM64 recorded 142 PASS observations, then timed out in the restored signed
+object control after the filer certificate mutation group. Native hostname
+mutations were not reached. The harness now recreates all client processes
+before each restored object control following listener-certificate mutations;
+this removes stale resolver/connection state after container address churn.
+The control must still succeed and the negative assertions are unchanged.
+Both original jobs completed cleanup. The revised head needs new native CI;
+no ARM64 hostname result or Phase A completion is claimed.
