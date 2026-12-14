@@ -192,11 +192,11 @@ costs, and the exact trust limitations of each are set out in
   `security.toml` actually closes, measured rather than assumed: it shuts the
   direct write path and leaves three read paths open, which no configuration in
   an S3 topology can close.
-- [Remote signing](docs/REMOTE-SIGNING.md) is a supported feature with a
-  measured limit: on SeaweedFS 4.53 it does **not** keep a client inside its
-  table, because a signed `DeleteObjects` body can be swapped after signing.
-  The document has the how-to, the per-component signature coverage, and the
-  attack and trust-boundary diagrams.
+- [Remote signing](docs/REMOTE-SIGNING.md) is a supported feature with
+  documented limits; it is not a table-isolation control. SeaweedFS 4.53 did not
+  verify the `DeleteObjects` request body against the signature; fixed in
+  SeaweedFS 4.55; upgrade. The document has the how-to, the per-component
+  signature coverage, and flow and trust-boundary diagrams.
 - [STS credential vending](docs/STS.md) is the supported way to keep an
   engine inside its Iceberg tables: role and session policy are enforced on
   every request. It covers configuration with Lakekeeper, operations, the

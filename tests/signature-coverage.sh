@@ -3,11 +3,12 @@
 # Measure which parts of a SigV4-signed request the S3 gateway verifies.
 #
 # Remote signing (for example Lakekeeper's Iceberg sign endpoint) gives a client
-# a signature over a request it then sends itself. Whatever the gateway leaves
-# outside its signature check, the client can change after signing. This suite
-# changes one canonical-request component at a time and records the result:
-# rejection where SeaweedFS verifies the component, an exact-outcome canary
-# where it does not. docs/REMOTE-SIGNING.md is written from these results.
+# a signature over a request it then sends itself, so the gateway must verify
+# every part of the request that was signed. This suite changes one
+# canonical-request component at a time and asserts that SeaweedFS rejects the
+# change. The one component SigV4 leaves uncovered by design (an
+# UNSIGNED-PAYLOAD body) is recorded as an exact outcome.
+# docs/REMOTE-SIGNING.md is written from these results.
 #
 # It runs the separated-role production topology, as tests/s3.sh does, with a
 # test bucket and identities generated for this run only.

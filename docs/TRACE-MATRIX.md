@@ -104,7 +104,7 @@ Manual methods need separately reviewed evidence in the qualification ledger.
 | ID | Parent | IMG criterion | Methods | Test links | Trace state |
 | --- | --- | --- | --- | --- | --- |
 | `L3-API-001` | `L2-API-001` | — | Test | `tests/s3.sh:130 (main suite)` | test linked |
-| `L3-API-002` | `L2-API-002` | — | Test | `tests/signature-coverage.sh:151 (main suite)` | test linked |
+| `L3-API-002` | `L2-API-002` | — | Test | `tests/signature-coverage.sh:152 (main suite)` | test linked |
 | `L3-API-003` | `L2-API-003` | — | Test | `tests/sts.sh:323 (main suite)` | test linked |
 | `L3-CFG-001` | `L2-CFG-001` | — | Test | `tests/smoke.sh:152 (main suite)` | test linked |
 | `L3-CFG-002` | `L2-CFG-002` | — | Test | `tests/smoke.sh:152 (main suite)` | test linked |

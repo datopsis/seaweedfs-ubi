@@ -360,7 +360,7 @@ class Run:
                     session.call("GET", self.path(SIBLING, "data.txt")))
         self.denied("B: GET in a bucket outside the role",
                     session.call("GET", self.path("", "data.txt", self.other)))
-        self.unverified_body_under_vending(session)
+        self.changed_body_under_vending(session)
         return creds
 
     def multipart_inside(self, session: Principal) -> None:
@@ -380,8 +380,8 @@ class Run:
         self.expect("A: complete the multipart upload inside table A", session.call(
             "POST", self.path(TABLE_A, key), query=(("uploadId", upload_id),), body=body), 200)
 
-    def unverified_body_under_vending(self, session: Principal) -> None:
-        """PR 1's DeleteObjects body swap, replayed with vended credentials.
+    def changed_body_under_vending(self, session: Principal) -> None:
+        """A DeleteObjects body changed after signing, under vended credentials.
 
         Expected on the locked release: the whole request is refused with
         400 XAmzContentSHA256Mismatch, and table B is unchanged.
@@ -389,23 +389,23 @@ class Run:
         a_key, b_key = f"{TABLE_A}victim.txt", f"{TABLE_B}victim.txt"
         signed = session.wire("POST", f"/{self.bucket}", query=(("delete", ""),),
                               body=delete_body(a_key))
-        swapped = self.endpoint.send(replace(signed, body=delete_body(b_key)))
-        deleted, errors = delete_result(swapped.body)
+        changed = self.endpoint.send(replace(signed, body=delete_body(b_key)))
+        deleted, errors = delete_result(changed.body)
         victim = self.truth(TABLE_B, "victim.txt")
         data = self.truth(TABLE_B, "data.txt")
         table_b_intact = (victim.status == 200 and victim.body == b"victim"
                           and data.status == 200 and data.body == self.content_b)
-        rejected = (swapped.status == 400 and swapped.code == "XAmzContentSHA256Mismatch"
+        rejected = (changed.status == 400 and changed.code == "XAmzContentSHA256Mismatch"
                     and not deleted and not errors)
         if table_b_intact and rejected:
-            self.checks.ok("unverified component: a table A DeleteObjects signature with its body "
-                           "swapped for a table B key is rejected (400 XAmzContentSHA256Mismatch) "
+            self.checks.ok("request integrity: a table A DeleteObjects request whose body is "
+                           "changed after signing is rejected (400 XAmzContentSHA256Mismatch) "
                            "and table B is unchanged")
         else:
             self.checks.bad(
-                "unverified component: a swapped DeleteObjects body is rejected and cannot reach "
-                "table B",
-                f"HTTP {swapped.status} {swapped.code}, deleted {deleted}, errors {errors}",
+                "request integrity: a DeleteObjects body changed after signing is rejected and "
+                "table B is unchanged",
+                f"HTTP {changed.status} {changed.code}, deleted {deleted}, errors {errors}",
                 f"table B victim HTTP {victim.status} ({len(victim.body)} bytes), "
                 f"table B data HTTP {data.status}; intact={table_b_intact}")
         honest = self.endpoint.send(signed)

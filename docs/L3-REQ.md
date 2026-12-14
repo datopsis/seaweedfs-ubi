@@ -75,8 +75,8 @@ delete, and multipart operations while an anonymous client is refused.
 unchanged and then with exactly one of method, path, query, a signed header,
 an unsigned `x-amz-*` header, the declared payload hash, or the body changed;
 SHALL require the exact rejection for each component SeaweedFS verifies; and
-SHALL keep each unverified component as an exact-outcome canary that fails if
-the outcome changes in either direction.
+SHALL record each component SigV4 leaves uncovered by design as an exact
+outcome that fails if the outcome changes in either direction.
 
 **Verification.** Test.
 
@@ -88,7 +88,7 @@ the outcome changes in either direction.
 read-only, and intersection scoping; trust-policy refusal; token tampering,
 forgery, and secret mismatch; expiry after `DurationSeconds`; persistence
 across restart and refusal after signing-key rotation; plaintext refusal; and
-a swapped `DeleteObjects` body under a vended session; and the entrypoint
+a `DeleteObjects` body changed after signing under a vended session; and the entrypoint
 SHALL refuse STS without TLS unless explicitly opted out.
 
 **Verification.** Test.

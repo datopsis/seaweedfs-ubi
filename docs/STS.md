@@ -29,36 +29,37 @@ request the engine makes against that intersection.
 ## Why this is a table-isolation control
 
 Three properties together make vended credentials safe where remote signing on
-SeaweedFS is not. Each was read in the locked `4.53` source (commit
-`4ab66fb76`) and measured on the real image.
+SeaweedFS is not. Each was read in the upstream source (4.53, re-checked in
+4.57) and is measured on the locked release by `tests/sts.sh`.
 
 1. **The authority travels with the credential, not with the request.** The
    session policy is embedded in the session token (claim `spol`) and the token
    is an HMAC-SHA256 JWT signed with the operator's STS signing key. A token
    whose policy is removed, or that is re-signed with another key or with
    `alg: none`, is refused. The temporary secret is
-   `HMAC(signing key, session id)` (`weed/iam/sts/token_utils.go:214`), so it
+   `HMAC(signing key, session id)` (`generateSecretAccessKey` in
+   `weed/iam/sts/token_utils.go`), so it
    cannot be computed from the token.
 2. **Every request is checked against the intersection.** For a session,
    `IsActionAllowed` requires the role's attached policies to allow the action
-   **and** the session policy to allow it (`weed/iam/integration/iam_manager.go:1762–1799`).
+   **and** the session policy to allow it (`weed/iam/integration/iam_manager.go`).
    A session policy can only narrow a role; it can never widen it.
 3. **Per-object checks include the objects a request names indirectly.** A copy
    source is authorized as a read of the source object (`AuthorizeCopySource`),
    and every key in a `DeleteObjects` body is authorized individually
    (`DeleteMultipleObjectsHandler` → `AuthorizeObjectDelete`).
 
-### Why the remote-signing risk does not apply
+### Why vending does not depend on request integrity
 
-The defect measured for remote signing is unchanged: SeaweedFS 4.53 still does
-not bind a `DeleteObjects` body to the signature. What changes is **whose
-authority the request carries**. Under remote signing, the swapped body is
-executed with the warehouse identity's bucket-wide authority. Under vending, the
-engine signs with its own scoped session, so a swapped body — or any body the
-engine chooses to send — is authorized key by key against a policy that ends at
-its table. `tests/sts.sh` replays the remote-signing attack with vended
-credentials: the swapped request is accepted at the signature layer and deletes
-nothing, with a per-key `AccessDenied`.
+Under remote signing, every request carries the warehouse identity's
+bucket-wide authority, so table isolation depends on the gateway verifying
+every part of every request. Under vending, the engine signs with its own
+scoped session, so every request, including every key in a `DeleteObjects`
+body, is authorized against a policy that ends at its table. SeaweedFS 4.53 did
+not verify the `DeleteObjects` request body against the signature; fixed in
+SeaweedFS 4.55; upgrade. `tests/sts.sh` asserts that a `DeleteObjects` body
+changed after signing by a vended session is rejected and leaves other tables
+unchanged.
 
 Remote signing must therefore be **disabled** (`remote-signing-enabled: false`)
 on any warehouse where table isolation matters. Otherwise a client can ask for
@@ -118,19 +119,18 @@ sequenceDiagram
     S-->>E: 403 AccessDenied
 ```
 
-### The remote-signing attack under vending
+### Where authority comes from: remote signing and vending
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    participant E as Client with a table A session
-    participant S as SeaweedFS 4.53 S3 gateway
-    E->>E: sign POST /warehouse?delete over a body listing tables/a keys
-    Note over E: swap the body for tables/b keys, keep the signature
-    E->>S: same signature, swapped body
-    S->>S: SigV4 matches, the body is still not hashed
-    S->>S: authorize each key as the session, tables/b is outside the session policy
-    S-->>E: 200 with per-key AccessDenied, nothing deleted
+flowchart TB
+    subgraph rs["Remote signing"]
+        rs1["Signed request"] --> rs2["Verify signature<br/>and body hash"] --> rs3["Authorize as the<br/>warehouse identity:<br/>whole bucket"]
+    end
+    subgraph vend["Credential vending"]
+        v1["Signed request"] --> v2["Verify token, expiry,<br/>signature and body hash"] --> v3["Authorize as the session:<br/>role AND session policy,<br/>per object and per key"]
+    end
+    rs3 --> rsr["Isolation depends on every<br/>request part being verified"]
+    v3 --> vr["Isolation holds per request:<br/>outside the table is 403"]
 ```
 
 ## Configure it
@@ -233,7 +233,7 @@ mount it read-only from your secret store and restrict who can read it.
   key prefix, not the whole bucket and never `s3:*`.
 - **The trust policy names exactly the catalog's identity.** A static identity
   named `lakekeeper` has the principal `arn:aws:iam::000000000000:user/lakekeeper`
-  in SeaweedFS 4.53; the account ID is fixed.
+  in SeaweedFS (checked in 4.53 and 4.57); the account ID is fixed.
 - **Always set `signingKey`.** Without it, SeaweedFS falls back to
   `jwt.filer_signing.key` or the SSE-S3 key, coupling unrelated secrets.
 - `defaultEffect: Deny` makes anything no statement allows a denial.
@@ -253,7 +253,8 @@ podman run -d --name seaweedfs-s3 \
 ```
 
 With `-iam.config`, the image keeps upstream's IAM route on and pins its
-management API read-only (`-iam.readOnly=true`). SeaweedFS 4.53 needs that route
+management API read-only (`-iam.readOnly=true`). SeaweedFS (4.53 through 4.57)
+needs that route
 for AWS-SDK-shaped STS calls: the fallback STS handler parses the form body
 before verifying the signature, so with `-iam=false` every `AssumeRole` that
 omits `x-amz-content-sha256` (as AWS SDKs, including Lakekeeper's, do) fails
@@ -331,7 +332,8 @@ Vending is safe only while these hold. Each belongs to the deployment.
 
 ## Limits
 
-- **No revocation API.** SeaweedFS 4.53 contains a session revocation list, but
+- **No revocation API.** SeaweedFS (checked in 4.53 and 4.57) contains a session
+  revocation list, but
   nothing exposes it. A session stays valid until it expires, unless you rotate
   the signing key (ends every session) or change the role's trust policy or
   name and restart (ends that role's sessions, because a session is bound to its
@@ -400,14 +402,14 @@ all capabilities dropped, and `no-new-privileges`. Every assertion is exact:
 | Forgery | A token with its session policy removed, the same claims signed with another key, `alg: none`, the right token with a wrong secret, a secret derived without the signing key, another session's key with this token, and temporary keys without a token are each refused with the exact error. |
 | Expiry | A 900-second session's `Expiration` is 900 s after issue; it works 60 s before and is refused 15 s after with `403 InvalidAccessKeyId`. |
 | Persistence and rotation | A session survives a gateway restart with the same key and is refused after a restart with a new key, while a new session works. |
-| Unverified component | PR 1's swapped `DeleteObjects` body, signed by a table A session, deletes nothing: `200` with a single per-key `AccessDenied` for the table B key. |
+| Request integrity | A table A session's `DeleteObjects` request whose body is changed after signing is rejected with `400 XAmzContentSHA256Mismatch`, and both table B objects are unchanged. The unchanged request deletes its table A key. |
 | IAM route | With `-iam.config` the gateway runs with `-iam.readOnly=true`; an administrator's `CreateUser` is `403 AccessDenied` ("IAM write operations are disabled") and the catalog identity's `ListUsers` is `403 AccessDenied`. |
 | Secrets | No signing key, static secret, session secret, or session token appears in the gateway log. |
 
 ## Draft upstream note (not filed)
 
-> **Fallback STS route parses the body before SigV4 verification (4.53,
-> `4ab66fb76`).** `HandleSTSRequest` calls `r.ParseForm()` before
+> **Fallback STS route parses the body before SigV4 verification (4.53 and
+> 4.57).** `HandleSTSRequest` calls `r.ParseForm()` before
 > `handleAssumeRole` calls `verifyV4Signature`. For a request without
 > `x-amz-content-sha256`, the verifier then hashes an already-consumed body,
 > so AWS-SDK `AssumeRole` calls fail with `AccessDenied` whenever the request

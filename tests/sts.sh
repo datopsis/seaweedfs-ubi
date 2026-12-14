@@ -7,7 +7,7 @@
 # key (-iam.config), and a TLS certificate on its only client listener, which
 # also serves STS. tests/lib/stschecks.py then attacks the vended sessions:
 # table scoping, read-only scoping, policy intersection, trust, forgery,
-# expiry, restart persistence, signing-key rotation, and PR 1's unverified
+# expiry, restart persistence, signing-key rotation, and request integrity of a
 # DeleteObjects body. Every identity, key, certificate, and bucket is generated
 # for this run and removed afterwards.
 #
