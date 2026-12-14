@@ -36,6 +36,9 @@ only to published container images; repository-only changes remain under
 
 ### Fixed
 
+- Disable and guard 4.57 standalone MQ broker startup to preserve the supported
+  listener boundary. Refresh both UBI 9.9 base pins for the published glibc fixes.
+
 - Label every assembled image with the exact selected artifact-lock file's
   SHA-256 and require this repository's full source commit for its revision.
   Native AMD64 and ARM64 CI now inspect and verify both provenance labels,

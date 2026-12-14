@@ -361,6 +361,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Enforce unchanged paired vulnerability gate
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: >-
+          python3 tests/lib/vulnerability_gate.py
+          "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.grype.json"
+          "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.trivy.json"
+
       - name: Qualify restricted standalone runtime
         run: bash tests/smoke.sh
 
@@ -438,14 +446,6 @@ jobs:
         env:
           UPGRADE_FROM_IMAGE: localhost/seaweedfs-ubi:upgrade-457-baseline
         run: bash tests/upgrade.sh
-
-      - name: Enforce unchanged paired vulnerability gate
-        env:
-          ARCHITECTURE: ${{ matrix.architecture }}
-        run: >-
-          python3 tests/lib/vulnerability_gate.py
-          "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.grype.json"
-          "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.trivy.json"
 
       - name: Record scoped native development evidence
         env:

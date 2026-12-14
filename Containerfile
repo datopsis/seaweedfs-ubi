@@ -11,8 +11,8 @@
 # Build inputs are pinned by digest. Update them through a reviewed change, not
 # by moving a tag.
 
-ARG UBI_MINIMAL=registry.access.redhat.com/ubi9/ubi-minimal@sha256:08d4c70f1baf6537a0728656cf7942d561e74a35916509d205b6519861266352
-ARG UBI_MICRO=registry.access.redhat.com/ubi9/ubi-micro@sha256:dbd325b96bcd432dd42816d31412bdf1dc0fb973b79ed310344bc23c76c068db
+ARG UBI_MINIMAL=registry.access.redhat.com/ubi9/ubi-minimal@sha256:969c614c9128a36df6652a1b2a4e8cd20f3bb8ee0e95b4a2942389d374e82d74
+ARG UBI_MICRO=registry.access.redhat.com/ubi9/ubi-micro@sha256:9a20f9b755ac6d976f5259bc482b244d61afc340fd3b435f4465d5b4c7ba6d50
 
 # UBI Micro ships no CA bundle. A deployment that terminates or originates TLS
 # against a publicly trusted certificate needs one, and an empty trust store

@@ -131,3 +131,8 @@ Never use `down -v` on a profile whose data you want to retain: it removes the
 named volume. A persistent volume is not a backup, and `mini` has no qualified
 backup, replication, host-loss recovery, or production posture. Use the
 separated-role profile and its distinct qualification work for those claims.
+
+SeaweedFS 4.57 enables an MQ broker by default in `mini`. This image forces
+`-mq.broker=false` and refuses explicit enablement, including duplicate flags.
+The broker is outside the supported standalone boundary; port 17777 must remain
+absent in the native listener test.

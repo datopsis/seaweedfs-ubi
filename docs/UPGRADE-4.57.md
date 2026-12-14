@@ -34,22 +34,22 @@ This packaging upgrade does not qualify Phase A or Phase D.
 
 ## Digest-pinned UBI bases
 
-On 2026-11-29, the `latest` metadata on `registry.access.redhat.com` resolved to
+On 2026-12-14, the `latest` metadata on `registry.access.redhat.com` resolved to
 UBI 9.9 for both inputs. The new index digests are pinned in `Containerfile`;
 builds still fetch by digest only. The registry response SHA-256, each selected
 architecture-manifest SHA-256/size and config SHA-256/size were cross-checked.
 
 | Input | Published version/release | Index digest |
 | --- | --- | --- |
-| ubi-minimal | 9.9/1795198179 | `sha256:08d4c70f1baf6537a0728656cf7942d561e74a35916509d205b6519861266352` |
-| ubi-micro | 9.9/1794478307 | `sha256:dbd325b96bcd432dd42816d31412bdf1dc0fb973b79ed310344bc23c76c068db` |
+| ubi-minimal | 9.9/1796881798 | `sha256:969c614c9128a36df6652a1b2a4e8cd20f3bb8ee0e95b4a2942389d374e82d74` |
+| ubi-micro | 9.9/1796881716 | `sha256:9a20f9b755ac6d976f5259bc482b244d61afc340fd3b435f4465d5b4c7ba6d50` |
 
 | Input | Architecture | Manifest digest |
 | --- | --- | --- |
-| ubi-minimal | amd64 | `sha256:2cb89feabb136a960f3e6d34f4bbcdff72404f3a18f43f01920e4a26ef389f18` |
-| ubi-minimal | arm64 | `sha256:2caabd01df9c31b37f61d19e515c9913d77f0a1ece3558d30fed8ed56490914a` |
-| ubi-micro | amd64 | `sha256:6e5529ed4ca394a3cfbed2ea2cff0615b69b401a4e5d66d71364ec380634db10` |
-| ubi-micro | arm64 | `sha256:4d31030f31dbe2c812eef22b8ac14c3ab1ff1bf43303e26e6d36b495aa2c4349` |
+| ubi-minimal | amd64 | `sha256:24c239d562d1fc8de88eb32f294bf59a8155de37a5e554102b1f65d429bfdc0a` |
+| ubi-minimal | arm64 | `sha256:466db1f27264a9062fdb5cf81ec2fbc1d6f2ecf43f2ed49a766164ec9035530d` |
+| ubi-micro | amd64 | `sha256:e5cdecd39026e037429dcea296bce24ae71bb2ab4e6737d711fa67cb7b891dcc` |
+| ubi-micro | arm64 | `sha256:32de7f664ca70e9d7899ac4e63f39e71ba915c2ecc4f4c426a80a8739d47b120` |
 
 CI uses the existing digest-pinned pull helper, offline assembly, source/lock
 provenance checks, and pinned Syft/Grype/Trivy tools. The existing SBOM step also
@@ -82,7 +82,7 @@ Upstream provenance/SBOM attestation predicates remain unverified.
 
 Final current-head native evidence and unchanged paired vulnerability evaluator
 results will be recorded in [PR #88](https://github.com/datopsis/seaweedfs-ubi/pull/88).
-The unchanged evaluator now executes in each native PR job, after the runtime
+The unchanged evaluator now executes in each native PR job, before the runtime
 suites, so its decision is a CI result. #82 adds repository-aware RPM policy.
 Pending results are not qualification. Required job names, scanner policy,
 provenance checks and runtime restrictions are unchanged.
@@ -100,3 +100,28 @@ All builds, acquisition, unpacking, scans and runtime tests run only in the PR's
 GitHub Actions. Local validation is limited to lint/unit/YAML/LF checks.
 #82 follows this upgrade, then #81, each on top of 4.57. The coordinator reviews
 and merges. No deployment topology or release publication is changed here.
+
+## First 4.57 CI findings
+
+[Run 49297844245](https://github.com/datopsis/seaweedfs-ubi/actions/runs/49297844245)
+at head `e5d5af0baf8128cbd54ff3bf67fc0540940a4bff` measured **go1.27.4**,
+**thrift v0.25.0** and **x/net v0.62.0** in both admitted binaries.
+Acquisition, assembly, filesystem, provenance, SBOM and scanner inventories
+passed on both architectures. Both standalone suites failed on the additional
+MQ broker listener at 17777 (38 passed, 1 failed); later runtime suites and the
+paired evaluator were skipped. The packaging now disables `mq.broker` and
+refuses attempts to re-enable it; the exact listener assertion is retained.
+
+Each complete Grype report has 43 records (3 High, 17 Medium, 15 Low, 8 Unknown)
+and Trivy has 44 (3 High, 17 Medium, 15 Low, 9 Unknown). Both report
+CVE-2026-136270 on glibc, glibc-common and glibc-minimal-langpack. Grype additionally
+reports CVE-2026-84243 on those three packages at related-advisory High severity.
+All six Grype and three Trivy fixed High records identify glibc
+`2.34-290.el9_9.2` as the fix. No Go-module blockers appear in these reports.
+The paired evaluator is moved before runtime qualification so later failures
+cannot hide its decision. No finding is exempted.
+
+To remediate those findings, both UBI inputs are refreshed to the published
+2026-12-14 registry indexes above. Only index/manifest/config metadata was read
+locally, with response digests and config sizes verified. Actual native RPM
+versions and scanner clearance must be measured by the next PR CI run.

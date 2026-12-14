@@ -9,7 +9,7 @@ evidence.
 The 4.53 inventories are historical. The current 4.57 upgrade, shipped Go
 build version and paired evaluator results are recorded in
 [UPGRADE-4.57.md](UPGRADE-4.57.md). Each native job runs the unchanged paired
-vulnerability evaluator against its complete Grype and Trivy reports after the
+vulnerability evaluator against its complete Grype and Trivy reports before the
 runtime suites. A rejection fails the native matrix. #82 adds repository-aware
 RPM fix availability; no exception is introduced here.
 
