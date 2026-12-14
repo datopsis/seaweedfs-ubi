@@ -1,8 +1,8 @@
 """Fail-closed validation of the bounded Phase A four-role fixture profile.
 
 This is a host-side preflight, not a runtime image guard or TLS qualification.
-Only this exact rendered recipe is admitted; native gRPC hostname policy still
-blocks Phase A. No third-party Python packages or image changes are required.
+Only this exact rendered recipe is admitted; unresolved native per-target policy
+still blocks Phase A. No third-party Python packages or image changes are required.
 """
 
 import json
@@ -36,7 +36,7 @@ def security(role, signing_key=None):
             own[f'{target}_allowed_server_commonNames'] = target
     result = {
         'tls': {'min_version': 'TLS 1.2', 'max_version': 'TLS 1.3'},
-        'grpc': {'ca': f'{ROOT}/ca.crt', role: own,
+        'grpc': {'ca': f'{ROOT}/ca.crt', 'verify_server_host': True, role: own,
                  'client': {'cert': f'{ROOT}/client.crt', 'key': f'{ROOT}/client.key',
                             'allowed_server_commonNames': OUTBOUND[role]}},
         'https': {'client': {'enabled': True, 'ca': f'{ROOT}/ca.crt',

@@ -52,6 +52,11 @@ def plaintext_refused(result):
             and body == b'Client sent an HTTP request to an HTTPS server.\n')
 
 
+def hostname_mutation_refused(accepted, logs):
+    return not accepted and bool(re.search(
+        r'certificate is valid for wrong\.invalid, not [^\s"\\]+', logs))
+
+
 class Qualification:
     def __init__(self, work, report):
         self.work, self.report = work, report
@@ -93,7 +98,7 @@ class Qualification:
 
     def save(self):
         self.report.write_text(json.dumps({
-            'schema': 1, 'version': '4.53', 'architecture': platform.machine(),
+            'schema': 1, 'version': json.loads((REPO / 'artifacts/seaweedfs.lock.json').read_text())['upstream']['releaseTag'], 'architecture': platform.machine(),
             'commit': os.environ.get('SOURCE_COMMIT', command(['git', 'rev-parse', 'HEAD']).stdout.decode().strip()),
             'artifact_lock_sha256': hashlib.sha256((REPO / 'artifacts/seaweedfs.lock.json').read_bytes()).hexdigest(),
             'phase_a_complete': False, 'cleanup_complete': self.cleanup_complete, 'rows': self.rows,
@@ -181,12 +186,14 @@ class Qualification:
         self.logs()
         raise AssertionError(f'{role} did not start its exact listener set')
 
-    def start_all(self):
+    def start_all(self, wait_ready=True):
         for role in reversed(ROLES):
             self.check_logs(role)
             self.run('rm', '-f', self.names[role], check=False)
         for role in ROLES:
             self.start(role)
+        if not wait_ready:
+            return
         deadline = time.monotonic() + 40
         while time.monotonic() < deadline:
             result = self.curl('master', False, path='/readyz')
@@ -396,32 +403,47 @@ class Qualification:
                     self.positive(role, grpc, True)
             self.roundtrip()
 
-    def native_target_policy_canary(self):
-        # S3 reuses one grpc.client DialOption for filer AND master. Keep the
-        # intended-target allowlist at filer; adding master would hide the lack
-        # of per-target policy. Stock discovery is expected to fail explicitly.
-        result = self.run('logs', self.names['s3'])
-        logs = (result.stdout + result.stderr).decode(errors='replace')
+    def native_target_policy(self):
+        # S3 still reuses its filer-only dial policy for master discovery.
+        # Require a positive discovery result; absence of an error is no proof.
         exact = 'AuthenticateServer: untrusted server identity [master master]'
-        self.row('s3->master/grpc', 'native-per-target-policy', 'REJECTED-BLOCKER',
-                 'REJECTED-BLOCKER' if exact in logs else 'UNEXPECTED',
-                 'stock S3 reuses its filer-only client policy for master discovery: ' + exact)
+        deadline = time.monotonic() + 15
+        actual = 'UNVERIFIED'
+        while time.monotonic() < deadline:
+            result = self.run('logs', self.names['s3'])
+            logs = (result.stdout + result.stderr).decode(errors='replace')
+            if exact in logs:
+                actual = 'REJECTED'
+                break
+            if re.search(r'LockRing: s3@[^"\s]+ received ring update v[0-9]+', logs):
+                actual = 'DISCOVERED'
+                break
+            time.sleep(0.25)
+        self.row('s3->master/grpc', 'native-per-target-policy', 'DISCOVERED', actual,
+                 'requires a received master lock-ring update under the unchanged filer-only allowlist')
 
-    def native_canaries(self):
-        # Fresh processes prevent a cached gRPC session from masking a mutation.
-        # Separate HTTPS leaves remain valid: an object success therefore
-        # demonstrates the stock native gRPC client accepted the wrong SAN.
-        for role in ('master', 'volume', 'filer'):
+    def native_hostname_rejections(self):
+        # Fresh role processes and separate HTTPS leaves isolate gRPC identity.
+        for role in ('volume', 'filer', 'master'):
             self.roundtrip()
             self.copy_leaf(role, 'grpc', role + '-wrong-san')
-            self.start_all()
+            try:
+                accepted = False
+                try:
+                    self.start_all(wait_ready=False)
+                    self.roundtrip()
+                    accepted = True
+                except (AssertionError, OSError):
+                    pass  # Only an explicit hostname-mismatch diagnostic can admit this refusal.
+                logs = self.logs()
+                self.row(role + '/grpc', 'native-correct-cn-wrong-san', 'REFUSED',
+                         'REFUSED' if hostname_mutation_refused(accepted, logs) else 'UNEXPECTED',
+                         'object operation refused with explicit native hostname mismatch')
+            finally:
+                self.copy_leaf(role, 'grpc', role + '-valid')
+                self.start_all()
             self.roundtrip()
-            self.row(role + '/grpc', 'native-correct-cn-wrong-san',
-                     'ACCEPTED-BLOCKER', 'ACCEPTED-BLOCKER',
-                     'stock roles completed signed S3 write, byte-exact read, delete with wrong DNS SAN')
-            self.copy_leaf(role, 'grpc', role + '-valid')
-            self.start_all()
-            self.roundtrip()
+            self.row(role + '/grpc', 'native-restored-server-control', 'SUCCEEDED', 'SUCCEEDED')
 
     def coverage(self):
         required = {'no-client-cert', 'wrong-client-ca', 'expired-client',
@@ -468,11 +490,11 @@ def main():
             suite.inventory()
             suite.roundtrip()
             suite.row('cluster', 'write-read-delete', 'SUCCEEDED', 'SUCCEEDED')
-            suite.native_target_policy_canary()
             suite.negatives()
             suite.plaintext_root_post()
             suite.server_negatives()
-            suite.native_canaries()
+            suite.native_hostname_rejections()
+            suite.native_target_policy()
             suite.coverage()
         except Exception as error:
             suite.failure_diagnostics()

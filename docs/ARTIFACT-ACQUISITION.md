@@ -176,38 +176,42 @@ fallback for an environment where pulling and verifying an image is impractical.
 
 ## Verified evidence for the current lock
 
-The 4.53 `large_disk` lock is a proposal awaiting owner review. Its index
-`sha256:c272ca3b913a8d9f8f843d42553874f70d41ae0611a1bf8e28d80a7da72d7d51` and both architecture manifests verified
-with Cosign v2.6.1 against the recorded workflow identity and GitHub issuer.
-The certificate SHA and GitHub tag API independently agree on
-`4ab66fb76da83700739f5839e62fcaf15fb7d02a`. The Rekor log index is
-`3759071801`.
+The proposed 4.57 `large_disk` lock awaits coordinator review. Native GitHub
+Actions [run 49296864571](https://github.com/datopsis/seaweedfs-ubi/actions/runs/49296864571)
+ran `scripts/update-lock.py` independently on AMD64 and ARM64. Both verified
+Cosign signatures for the index and both architecture manifests against the
+pinned identity/issuer, cross-checked certificate and tag commits, and measured
+identical per-architecture hashes and sizes.
 
-`scripts/update-lock.py` supplied resolution, signature/certificate checks,
-ELF measurement, and lock generation. Podman is blocked locally by the sandbox's
-user-namespace restriction. A temporary acquisition adapter used Skopeo 1.9.3
-`copy --preserve-digests` by signed manifest digest, checked the manifest and
-layer SHA-256 values, and extracted only `/usr/bin/weed`. It used authenticated
-`gh api` for the GitHub tag query after the unauthenticated API was rate-limited.
-This changes the extraction transport, not the verification policy. Native CI
-independently repeated ordinary Podman acquisition on each architecture in
-run 42550436459.
+- Index: `sha256:55c9e216e7fec31fe7e9db704ef84e4d4b0ba7ea1f10bd78177b54b77ba605f0`.
+- Commit: `7ccf7edddc94ae5a5a86ba8fa34acefbb8a706e1`.
+- Certificate workflow: `container_release_unified.yml@refs/tags/4.57`.
+- Rekor log index: `4289295697`.
 
 Both binaries have no ELF interpreter or dynamic segment, no needed libraries,
-and no glibc requirement. Go build information reports Go 1.26.10,
-`CGO_ENABLED=0`, and `-tags=5BytesOffset` on both. The native ARM64 execution
-reports `version 8000GB 4.53 4ab66fb76 linux arm64`. Native AMD64 CI
-[run 42550436459](https://github.com/datopsis/seaweedfs-ubi/actions/runs/42550436459)
-executed the digest-verified binary and reports
-`version 8000GB 4.53 4ab66fb76 linux amd64`; that measurement is now recorded
-in the lock. Neither execution used emulation.
+and no glibc requirement. Native versions are
+`version 8000GB 4.57 7ccf7eddd linux amd64` and
+`version 8000GB 4.57 7ccf7eddd linux arm64`.
+Final native CI records `go version -m`, SBOMs and complete scanner reports;
+source module declarations alone are not binary measurements.
 
-The 4.53 upstream workflow now enables BuildKit provenance and SBOM generation,
-attests the merged index, and attaches per-platform SPDX attestations. This
-repository verified the image signatures; it has **not** verified those new
-attestation predicates. Tarballs still have only MD5 sidecars. The container
-signature proves publisher identity, not freedom from defects. See the
-[qualification record](UPGRADE-4.53.md).
+Upstream provenance/SBOM attestation predicates remain unverified.
+The historical 4.53 publication review above is not a new inspection of 4.57's
+workflows or tarball assets. See [the upgrade record](UPGRADE-4.57.md) for scope,
+final CI evidence, and remaining obligations.
+
+### Download retries
+
+Network operations have at most three attempts, with 1s then 2s backoff for
+connection errors, timeouts, HTTP 429 and 5xx. Other 4xx and integrity failures
+are terminal. There is no mirror. JSON responses check their size when supplied
+and registry SHA-256 when supplied. Digest-pinned OCI pulls retain the runtime's
+manifest/layer size and SHA-256 verification on each attempt; Podman's internal
+pull retry is disabled where the installed version supports that option; older
+versions without the option use at most three outer pull calls. A successful pull still must
+pass extraction and the locked binary size/SHA-256, ELF and commit checks before
+admission. Mocked transport tests cover retries, exhaustion, terminal HTTP and
+integrity failures, and digest-only references.
 
 ## Running the gate
 

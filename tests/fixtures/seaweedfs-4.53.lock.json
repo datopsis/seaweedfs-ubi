@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-11-09",
+  "upstream": {
+    "project": "seaweedfs",
+    "repository": "https://github.com/seaweedfs/seaweedfs",
+    "releaseTag": "4.53",
+    "releaseCommit": "4ab66fb76da83700739f5839e62fcaf15fb7d02a",
+    "license": "Apache-2.0"
+  },
+  "variant": {
+    "name": "large_disk",
+    "buildTags": [
+      "5BytesOffset"
+    ],
+    "maxVolumeSize": "8000GB",
+    "versionMarker": "8000GB"
+  },
+  "acquisition": {
+    "path": "verified-container-image",
+    "imageRepository": "ghcr.io/chrislusf/seaweedfs",
+    "imageTag": "4.53_large_disk",
+    "indexDigest": "sha256:c272ca3b913a8d9f8f843d42553874f70d41ae0611a1bf8e28d80a7da72d7d51",
+    "binaryPathInImage": "/usr/bin/weed",
+    "signature": {
+      "tool": "cosign",
+      "keyless": true,
+      "certificateOidcIssuer": "https://token.actions.githubusercontent.com",
+      "certificateIdentity": "https://github.com/seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml@refs/tags/4.53"
+    }
+  },
+  "architectures": {
+    "amd64": {
+      "platform": "linux/amd64",
+      "manifestDigest": "sha256:f7ddb43f7ff3757cabfc978c677108a1d1ac257205734f1b455678a2dd70da22",
+      "binary": {
+        "sha256": "4b51c35ab81fd0913e2bf05db6771f1c7c82959d8b3129b54686a9a4998dd813",
+        "size": 232756725,
+        "elfMachine": "x86-64",
+        "staticallyLinked": true,
+        "neededLibraries": [],
+        "glibcMinimumVersion": null,
+        "embeddedCommit": "4ab66fb76",
+        "versionString": "version 8000GB 4.53 4ab66fb76 linux amd64"
+      }
+    },
+    "arm64": {
+      "platform": "linux/arm64",
+      "manifestDigest": "sha256:d79febb4d3520de479d437cf1bebb3f9c025dacf14be0068b965b5b10ff3e8f1",
+      "binary": {
+        "sha256": "91bf8c95d87c00c719698ec5978dfdf189399a9cc2b442c6802a2f5d81722f4e",
+        "size": 215335553,
+        "elfMachine": "aarch64",
+        "staticallyLinked": true,
+        "neededLibraries": [],
+        "glibcMinimumVersion": null,
+        "embeddedCommit": "4ab66fb76",
+        "versionString": "version 8000GB 4.53 4ab66fb76 linux arm64"
+      }
+    }
+  },
+  "evidence": {
+    "signatureVerified": true,
+    "signatureVerifiedWith": "cosign v2.6.1",
+    "signatureVerifiedOn": "2026-11-09",
+    "certificateWorkflowRepository": "seaweedfs/seaweedfs",
+    "certificateWorkflowSha": "4ab66fb76da83700739f5839e62fcaf15fb7d02a",
+    "certificateWorkflowRef": "refs/tags/4.53",
+    "rekorLogIndex": 3759071801,
+    "releaseTagResolvesToCommit": true,
+    "notes": [
+      "Generated with scripts/update-lock.py build(); owner review is pending.",
+      "The index and both architecture manifests were verified with cosign against the pinned identity and issuer.",
+      "The certificate's commit was cross-checked against the commit the release tag resolves to, so neither source vouches for itself alone.",
+      "Linkage was measured by ELF inspection rather than assumed from upstream's build flags.",
+      "ARM64 version was executed natively during acquisition; AMD64 version was captured from native CI run 42550436459 after digest verification. Neither measurement uses emulation.",
+      "These measurements bind exact bytes to a verifiable publisher identity; owner review remains pending. They do not prove the signed image is free of defects.",
+      "Sandbox user namespaces prevent Podman execution. Acquisition used Skopeo 1.9.3 copy --preserve-digests by signed manifest digest, checked manifest and every layer SHA-256, and extracted only usr/bin/weed; native ARM64 version was executed directly. Native CI independently repeats the normal Podman acquisition on both architectures."
+    ]
+  }
+}

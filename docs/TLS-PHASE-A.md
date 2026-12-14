@@ -1,11 +1,20 @@
-# Phase A: verified TLS qualification of SeaweedFS 4.53
+# Phase A: verified TLS qualification of SeaweedFS 4.57
 
-**Phase A is blocked, not complete.** The pinned, unmodified binary's gRPC
-client policy checks certificate chains and an identity allowlist but does not
-bind the server certificate's DNS SAN to the target hostname. The native
-correct-CN/wrong-SAN tests are exact-outcome canaries: they require the observed
-acceptance with a real object write/read/delete, record `BLOCKER`, and fail if
-that behavior changes. A green canary suite is not TLS acceptance.
+**Qualification remains blocked pending native CI and strict per-target policy.**
+Owner decision 2026-12-14 stacks this work on #82 and the 4.57 upgrade (#88).
+The fixture now sets `grpc.verify_server_host=true`, and preflight rejects a
+missing or downgraded setting. Correct-CN/wrong-SAN mutations must prevent real
+object operations with an explicit native hostname-mismatch diagnostic. Fresh
+role processes avoid cached sessions; restoring valid leaves must restore the
+signed object controls. Acceptance fails CI.
+
+4.57 still gives S3 one `grpc.client` option for filer calls and master discovery.
+The suite retains its filer-only allowlist and records failed target-policy
+qualification as FAIL, which fails the job. No widened allowlist or matching
+BLOCKER observation can satisfy Phase A. Master likewise still shares an
+outbound option for master/volume. The per-target API's presence alone does not
+qualify those callers. Historical 4.53 canary observations below do not qualify
+4.57; current native outcomes must come from this PR's GitHub Actions.
 
 This work implements dispatch item 2 of the
 [lakehouse TLS plan](https://github.com/datopsis/lakehouse-integration/blob/main/docs/TLS-PLAN.md).
@@ -38,8 +47,7 @@ arguments. Role logs are checked for private-key and signing-secret disclosure.
 listener operations. The actual roles never share that identity. The filer
 uses per-target master/volume/S3 server allowlists. Volume permits master;
 S3's generic `grpc.client` permits filer. The same native option is reused for
-master discovery, which is rejected and recorded as a separate exact-outcome
-blocker; successful S3 objects do not prove that discovery works. Master uses `master,volume` because
+master discovery, which remains an explicit failing qualification requirement; successful S3 objects do not prove that discovery works. Master uses `master,volume` because
 its single native client option serves both targets; it cannot express a
 per-call target restriction in this path. No wildcard allowlist is used.
 
@@ -78,8 +86,8 @@ empty environment overrides. It rejects missing/malformed material, mismatched
 keys, wrong roles, untrusted/expired leaves, hostname mismatches, unexpected
 files, symlinks, extra flags, duplicate flags, alternate Go flag spellings,
 extra listeners, and environment-based policy overrides. It validates chain,
-purpose and hostname with OpenSSL. A valid profile still cannot repair native
-gRPC hostname verification.
+purpose and hostname with OpenSSL. The bounded profile enables native hostname verification; it cannot add
+missing per-target selection to upstream call sites.
 
 For an already rendered role directory and a JSON manifest containing `argv`
 and `environment`, run:

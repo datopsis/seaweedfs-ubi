@@ -127,42 +127,57 @@ classifying a match against UBI content. Findings against the Go dependency
 inventory of the `weed` binary must be reviewed against the upstream SeaweedFS
 release rather than assumed exploitable in this packaging.
 
-## Phase A native gRPC identity blocker
+## Phase A gRPC identity qualification
 
-**SeaweedFS 4.53 does not satisfy strict target-hostname identity for gRPC.**
-The pinned source uses `advancedtls.CertVerification` rather than hostname
-verification in
-[`loadClientTLS`](https://github.com/seaweedfs/seaweedfs/blob/4ab66fb76da83700739f5839e62fcaf15fb7d02a/weed/security/tls.go#L194-L289).
-[`AuthenticateServer`](https://github.com/seaweedfs/seaweedfs/blob/4ab66fb76da83700739f5839e62fcaf15fb7d02a/weed/security/tls.go#L421-L442)
-accepts any matching CN, DNS SAN or URI SAN. An allowed CN can therefore satisfy
-the policy even with an incorrect DNS SAN. An allowlist is not equivalent to
-verifying the dialed hostname. The
-[4.53 scaffold](https://github.com/seaweedfs/seaweedfs/blob/4ab66fb76da83700739f5839e62fcaf15fb7d02a/weed/command/scaffold/security.toml#L102-L126)
-also explicitly describes the missing hostname check.
+The 4.57 Phase A fixture explicitly enables `grpc.verify_server_host=true`.
+The host preflight rejects removal or downgrade of that setting. Native tests
+require wrong-DNS-SAN server leaves to prevent real object operations with an
+explicit hostname-verification diagnostic, then restore valid leaves and
+require the object controls to pass. Unexpected acceptance fails CI.
 
-`tests/tls/qualify.py` preserves exact-outcome native canaries, separate from
-strict external-client certificate tests. Their expected acceptance is recorded
-as **BLOCKER**, never a successful security requirement. Any changed outcome
-fails the canary and requires investigation. No binary patch, relaxed identity
-check, exemption, or Phase A completion claim is permitted. The complete
-[profile and evidence boundary](docs/TLS-PHASE-A.md) distinguish native-client
-results from direct listener tests and list remaining unverified edges.
+Strict per-target outbound identity remains a separate requirement. The 4.57
+source supplies per-target selectors for filer, but S3 still loads one
+`grpc.client` option for filer calls and master discovery; master also shares
+one option across master/volume targets. The fixture retains its filer-only S3
+allowlist. It must not broaden that list to hide rejected discovery. Remaining
+native policy gaps fail the suite; no green acceptance canary, binary patch,
+exemption or Phase A completion claim is permitted.
 
-A second limitation prevents strict per-target policy on S3's outbound paths.
-[`command/s3.go`](https://github.com/seaweedfs/seaweedfs/blob/4ab66fb76da83700739f5839e62fcaf15fb7d02a/weed/command/s3.go#L310-L323)
-loads one `grpc.client` dial option. The
-[S3 server](https://github.com/seaweedfs/seaweedfs/blob/4ab66fb76da83700739f5839e62fcaf15fb7d02a/weed/s3api/s3api_server.go#L219-L255)
-reuses it for both master discovery and filer calls. With the strict filer-only
-server allowlist, native S3 logs `AuthenticateServer: untrusted server identity
-[master master]` and cannot register with master, even though ordinary object
-operations can succeed through filer. The suite asserts that exact rejection
-as another **BLOCKER**. Both architectures reproduced these gaps in
-[run 43367583286](https://github.com/datopsis/seaweedfs-ubi/actions/runs/43367583286).
-The fixture does not broaden the allowlist to hide the missing
-per-target selector. Successful object operations alone do not qualify every
-native peer edge. The master likewise shares one outbound option across master
-and volume targets; the profile's two-name list cannot enforce per-call identity.
+See [the qualification boundary](docs/TLS-PHASE-A.md). This phase covers
+transport and peer identity. OpenID/user authentication belongs to Phase B;
+TLS does not add S3 user/tenant authorization to filer/volume APIs.
 
-This phase covers transport encryption and server/peer identity only. User
-login and OpenID authentication belong to Phase B. HTTPS/mTLS does not make
-filer/volume APIs enforce the S3 user/tenant authorization model.
+## Installable-fix vulnerability gate
+
+Both native architecture jobs gate the complete Trivy and Grype inventories.
+A fixable HIGH/CRITICAL finding blocks independently in either scanner; Grype
+also preserves the highest severity in related vulnerability records. Every
+non-RPM finding retains this rule, including Go modules in the upstream binary.
+Unfixed findings remain in the full inventories and do not pass as remediated.
+
+Only positively identified Red Hat RPMs for the native architecture (or noarch)
+can be deferred. CI extracts `/etc/yum.repos.d` from the exact digest-pinned
+`UBI_MICRO` base in `Containerfile`, before assembly removes those files. The
+build installs no RPMs: it inherits UBI Micro's RPMs and copies trust material
+from pinned UBI Minimal. There is no RPM lock to refresh. An installable RPM
+finding therefore requires a reviewed base-image update, not an exception.
+
+The query uses the base's enabled BaseOS, AppStream and CodeReady Builder
+repositories, isolated from runner repositories and installed packages. Fresh
+metadata is required for every repository on each architecture. RPM's native
+epoch/version/release comparison checks all advertised fixed versions against
+available binary/noarch RPM versions. A candidate at or above any fix blocks.
+Only a successful query proving no matching candidate can defer a finding.
+Missing or unexpected repositories, unsupported configuration, network errors,
+timeouts, malformed versions, and incomplete evidence fail closed. There are
+no package, advisory, or date exemptions.
+
+Deferred findings remain vulnerabilities. The job summary records their vendor
+fixed versions; admission JSON, repo configuration, and full scanner inventories
+are retained for review. The weekly scheduled CI run maintains one tracking
+issue, reusing it after resolution. It comments only when the deferred set
+changes, never on PRs. Missing evidence fails tracking without clearing the
+previous state. The issue's resolution does not imply a clean vulnerability
+inventory: non-RPM blockers and unfixed findings remain independently visible.
+Release publication remains disabled pending the separate candidate-bound
+release controls.

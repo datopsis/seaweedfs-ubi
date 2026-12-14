@@ -11,7 +11,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / 'scripts/lib'), str(REPO / 'tests/tls')]
 from tls_profile import arguments, render, security, validate
 from pki import ca, leaf, ssl
-from qualify import plaintext_refused
+from qualify import plaintext_refused, hostname_mutation_refused
 
 
 class ProfileTests(unittest.TestCase):
@@ -54,6 +54,14 @@ class ProfileTests(unittest.TestCase):
                              (0, b'HTTP/1.1 403 Forbidden\r\n\r\n')):
             self.assertFalse(plaintext_refused(SimpleNamespace(returncode=status, stdout=body)))
 
+    def test_native_hostname_refusal_requires_failed_control_and_exact_diagnostic(self):
+        mismatch = 'x509: certificate is valid for wrong.invalid, not volume'
+        self.assertTrue(hostname_mutation_refused(False, mismatch))
+        self.assertFalse(hostname_mutation_refused(True, mismatch))
+        for logs in ('', 'deadline exceeded', 'tls: bad certificate',
+                     'x509: certificate signed by unknown authority'):
+            self.assertFalse(hostname_mutation_refused(False, logs))
+
     def test_valid(self):
         self.check()
 
@@ -89,6 +97,18 @@ class ProfileTests(unittest.TestCase):
             cases.append(config)
         for config in cases:
             with self.subTest(config=config):
+                (self.cfg / 'security.toml').write_text(render(config))
+                with self.assertRaises(ValueError):
+                    self.check()
+
+    def test_native_hostname_verification_cannot_be_removed_or_downgraded(self):
+        for value in (None, False, 'true'):
+            with self.subTest(value=value):
+                config = security('filer')
+                if value is None:
+                    del config['grpc']['verify_server_host']
+                else:
+                    config['grpc']['verify_server_host'] = value
                 (self.cfg / 'security.toml').write_text(render(config))
                 with self.assertRaises(ValueError):
                     self.check()

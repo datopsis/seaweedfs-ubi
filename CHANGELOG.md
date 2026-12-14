@@ -12,6 +12,18 @@ only to published container images; repository-only changes remain under
 
 ### Changed
 
+- Refresh the digest-pinned UBI Minimal and Micro inputs to the current UBI 9.9
+  images. Native CI retains both base SBOMs alongside the final-image SBOM to
+  record installed RPM versions. No package manager or RPM lock is added.
+- Upgrade to SeaweedFS 4.57 (security and dependency fixes), released
+  2026-12-07 at `7ccf7eddd`, retaining signed `large_disk` acquisition and native
+  AMD64/ARM64 locks. Owner decision 2026-12-14 supersedes the earlier hold.
+  No module override, binary patch, or exemption is permitted.
+  See [qualification](docs/UPGRADE-4.57.md) for evidence and limits.
+- Bound artifact transport retries to three attempts with backoff for connection
+  errors, timeouts, HTTP 429 and 5xx; other 4xx and integrity failures fail closed.
+  Digest/size verification remains mandatory, with no mirror fallback.
+
 - Upgrade the locked SeaweedFS binary from 4.46 to 4.53, retaining `large_disk`
   and verified-container acquisition. See [qualification](docs/UPGRADE-4.53.md).
   Consumer-visible changes include stricter S3 policy/action checks, trusted-proxy
@@ -23,6 +35,22 @@ only to published container images; repository-only changes remain under
   changing the binary or defaults. Owner vulnerability review remains pending.
 
 ### Fixed
+
+- Stack Phase A on SeaweedFS 4.57 and #82. Require native gRPC host verification,
+  wrong-SAN rejection and restored valid controls. Unmet per-target policy fails
+  qualification rather than passing an expected-blocker canary.
+
+- Gate native Trivy and Grype HIGH/CRITICAL fixes on availability in the exact
+  pinned UBI base's repositories for each architecture. Defer only RPM fixes
+  proven unavailable, retaining vendor versions in summaries and evidence;
+  query failures and non-RPM fixes remain blocking. Add native RPM comparison,
+  error-path and tracker tests, and scheduled change-only deferred-fix tracking.
+  The build has no RPM lock; refresh the UBI Minimal and Micro base digests
+  to UBI 9.9 so inherited RPMs include the installable libgcc fixes on both
+  architectures. The upstream binary is inherited from the 4.57 upgrade.
+
+- Disable and guard 4.57 standalone MQ broker startup to preserve the supported
+  listener boundary. Refresh both UBI 9.9 base pins for the published glibc fixes.
 
 - Label every assembled image with the exact selected artifact-lock file's
   SHA-256 and require this repository's full source commit for its revision.
