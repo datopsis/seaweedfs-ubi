@@ -176,29 +176,28 @@ fallback for an environment where pulling and verifying an image is impractical.
 
 ## Verified evidence for the current lock
 
-The proposed 4.55 `large_disk` lock awaits owner review. Native GitHub Actions
-[run 46301269994](https://github.com/datopsis/seaweedfs-ubi/actions/runs/46301269994)
+The proposed 4.57 `large_disk` lock awaits coordinator review. Native GitHub
+Actions [run 49296864571](https://github.com/datopsis/seaweedfs-ubi/actions/runs/49296864571)
 ran `scripts/update-lock.py` independently on AMD64 and ARM64. Both verified
 Cosign signatures for the index and both architecture manifests against the
-pinned workflow identity and GitHub issuer, cross-checked the certificate SHA
-against the tag API, and measured identical per-architecture hashes and sizes.
+pinned identity/issuer, cross-checked certificate and tag commits, and measured
+identical per-architecture hashes and sizes.
 
-- Index: `sha256:377f78efc456aada640fda7d44c0584dbc7d4761e1c09331593dbceceeeb6f95`.
-- Commit: `a98c9e27185cf1003eca095761a39973c60734db`.
-- Certificate workflow: `container_release_unified.yml@refs/tags/4.55`.
-- Rekor log index: `4050598466`.
+- Index: `sha256:55c9e216e7fec31fe7e9db704ef84e4d4b0ba7ea1f10bd78177b54b77ba605f0`.
+- Commit: `7ccf7edddc94ae5a5a86ba8fa34acefbb8a706e1`.
+- Certificate workflow: `container_release_unified.yml@refs/tags/4.57`.
+- Rekor log index: `4289295697`.
 
 Both binaries have no ELF interpreter or dynamic segment, no needed libraries,
-and no glibc requirement. Their native executions report
-`version 8000GB 4.55 a98c9e271 linux amd64` and
-`version 8000GB 4.55 a98c9e271 linux arm64`; neither uses emulation.
-CI image SBOMs identify `stdlib go1.26.11` and `golang.org/x/net v0.62.0` on
-both architectures. CI also records `go version -m` for the admitted binaries.
+and no glibc requirement. Native versions are
+`version 8000GB 4.57 7ccf7eddd linux amd64` and
+`version 8000GB 4.57 7ccf7eddd linux arm64`.
+Final native CI records `go version -m`, SBOMs and complete scanner reports;
+source module declarations alone are not binary measurements.
 
-The existing acquisition tooling verifies container signatures and certificate
-metadata; upstream provenance/SBOM attestation predicates have not been verified.
-The historical 4.53 publication review above is not a new inspection of 4.55's
-workflows or tarball assets. See [the upgrade record](UPGRADE-4.55.md) for scope,
+Upstream provenance/SBOM attestation predicates remain unverified.
+The historical 4.53 publication review above is not a new inspection of 4.57's
+workflows or tarball assets. See [the upgrade record](UPGRADE-4.57.md) for scope,
 final CI evidence, and remaining obligations.
 
 ### Download retries

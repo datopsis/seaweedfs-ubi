@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "recordedOn": "2026-11-29",
+  "recordedOn": "2026-12-14",
   "upstream": {
     "project": "seaweedfs",
     "repository": "https://github.com/seaweedfs/seaweedfs",
-    "releaseTag": "4.55",
-    "releaseCommit": "a98c9e27185cf1003eca095761a39973c60734db",
+    "releaseTag": "4.57",
+    "releaseCommit": "7ccf7edddc94ae5a5a86ba8fa34acefbb8a706e1",
     "license": "Apache-2.0"
   },
   "variant": {
@@ -19,57 +19,57 @@
   "acquisition": {
     "path": "verified-container-image",
     "imageRepository": "ghcr.io/chrislusf/seaweedfs",
-    "imageTag": "4.55_large_disk",
-    "indexDigest": "sha256:377f78efc456aada640fda7d44c0584dbc7d4761e1c09331593dbceceeeb6f95",
+    "imageTag": "4.57_large_disk",
+    "indexDigest": "sha256:55c9e216e7fec31fe7e9db704ef84e4d4b0ba7ea1f10bd78177b54b77ba605f0",
     "binaryPathInImage": "/usr/bin/weed",
     "signature": {
       "tool": "cosign",
       "keyless": true,
       "certificateOidcIssuer": "https://token.actions.githubusercontent.com",
-      "certificateIdentity": "https://github.com/seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml@refs/tags/4.55"
+      "certificateIdentity": "https://github.com/seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml@refs/tags/4.57"
     }
   },
   "architectures": {
     "amd64": {
       "platform": "linux/amd64",
-      "manifestDigest": "sha256:671519474d23cbd068c4b76fd147a1f80e44e47dc879bd588214dc50e4c5bab2",
+      "manifestDigest": "sha256:40eb2fb21e37fee5702a69fe2c72e146497d0291b66c22281795b46d034be08c",
       "binary": {
-        "sha256": "7ec0153b65f57871aaa8ca0adba00ecbf105cb279c7437d6c9b975be80bd20a3",
-        "size": 235060334,
+        "sha256": "8d10b85033995f59023be964feff73d6edb59499efef00a9f3f7d2154aade81a",
+        "size": 243770506,
         "elfMachine": "x86-64",
         "staticallyLinked": true,
         "neededLibraries": [],
         "glibcMinimumVersion": null,
-        "embeddedCommit": "a98c9e271",
-        "versionString": "version 8000GB 4.55 a98c9e271 linux amd64"
+        "embeddedCommit": "7ccf7eddd",
+        "versionString": "version 8000GB 4.57 7ccf7eddd linux amd64"
       }
     },
     "arm64": {
       "platform": "linux/arm64",
-      "manifestDigest": "sha256:8fada9dbd79099e96a314075a864676ae647191ab9fd198b1030182def34484d",
+      "manifestDigest": "sha256:3e4910ae6e76e310aa7d4d4e10f76276c597e472577d84e60eca589f293edf00",
       "binary": {
-        "sha256": "41313103c5c9a3366028e069f754e910ccd0ad238bf82e8073e196498472fb69",
-        "size": 217426571,
+        "sha256": "cfdcd760693727435f170baf99886ffe0a280521709697574877d8ca952f2199",
+        "size": 224705366,
         "elfMachine": "aarch64",
         "staticallyLinked": true,
         "neededLibraries": [],
         "glibcMinimumVersion": null,
-        "embeddedCommit": "a98c9e271",
-        "versionString": "version 8000GB 4.55 a98c9e271 linux arm64"
+        "embeddedCommit": "7ccf7eddd",
+        "versionString": "version 8000GB 4.57 7ccf7eddd linux arm64"
       }
     }
   },
   "evidence": {
     "signatureVerified": true,
     "signatureVerifiedWith": "cosign (pinned image)",
-    "signatureVerifiedOn": "2026-11-29",
+    "signatureVerifiedOn": "2026-12-14",
     "certificateWorkflowRepository": "seaweedfs/seaweedfs",
-    "certificateWorkflowSha": "a98c9e27185cf1003eca095761a39973c60734db",
-    "certificateWorkflowRef": "refs/tags/4.55",
-    "rekorLogIndex": 4050598466,
+    "certificateWorkflowSha": "7ccf7edddc94ae5a5a86ba8fa34acefbb8a706e1",
+    "certificateWorkflowRef": "refs/tags/4.57",
+    "rekorLogIndex": 4289295697,
     "releaseTagResolvesToCommit": true,
     "notes": [
-      "Generated with scripts/update-lock.py in native GitHub Actions run 46301269994; owner review is pending.",
+      "Generated with scripts/update-lock.py in native GitHub Actions run 49296864571; coordinator review is pending.",
       "The index and both architecture manifests were verified with cosign against the pinned identity and issuer.",
       "The certificate's commit was cross-checked against the commit the release tag resolves to, so neither source vouches for itself alone.",
       "Linkage was measured by ELF inspection rather than assumed from upstream's build flags.",

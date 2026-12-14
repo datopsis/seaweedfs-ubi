@@ -1188,8 +1188,8 @@ The 4.46 to 4.53 qualification and remaining obligations are tracked in
 [UPGRADE-4.53.md](UPGRADE-4.53.md). Historical checked work items above are not
 carried forward as review or release approval for the new binary.
 
-The current 4.53 to 4.55 upgrade is tracked in
-[UPGRADE-4.55.md](UPGRADE-4.55.md). The owner selected 4.55 for Phase D
+The current 4.53 to 4.57 upgrade is tracked in
+[UPGRADE-4.57.md](UPGRADE-4.57.md). The owner selected 4.57 for Phase D
 catalog credential vending qualification. Earlier source reviews and checked
-work items do not establish 4.55 behavior; final native CI and the unchanged
+work items do not establish 4.57 behavior; final native CI and the unchanged
 vulnerability evaluator determine the recorded development result.
