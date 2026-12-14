@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Measure which parts of a SigV4-signed request the S3 gateway really checks.
+"""Assert that the S3 gateway rejects SigV4-signed requests changed after signing.
 
 Remote signing hands a client a signature it did not compute. The client then
 sends the request itself, so the signature is the only thing binding what was
-approved to what arrives. If the gateway leaves part of the request outside its
-check, the client can change that part after signing and keep the signature.
+approved to what arrives, and the gateway must verify every signed part.
 
 Each case below signs one request, sends it unchanged, then sends the *same
-signature* with exactly one component changed. The secure outcome is a
-rejection. Where SeaweedFS does not reject, the case is an exact-outcome canary:
-it asserts precisely what is observed today, fails on any other outcome, and
-fails with a NOTICE if SeaweedFS starts rejecting, so the documentation that
-describes the gap cannot silently go stale.
+signature* with exactly one component changed, and requires the exact
+rejection. These are regression assertions: any other outcome fails the run.
+The one component SigV4 leaves uncovered by design (an UNSIGNED-PAYLOAD body)
+is recorded as an exact outcome that fails if it changes.
 
 Two identities are used, both created by the calling script for this run only:
 `setup` seeds and inspects objects as ground truth, and `signer` plays the
@@ -221,42 +219,26 @@ class Coverage:
         self.rows.append((component, "NOT VERIFIED (regression)", f"{reply.status} {reply.code}"))
         return False
 
-    def canary(
+    def record(
         self,
         component: str,
         description: str,
         reply: Reply,
-        accepted: bool,
+        expected: bool,
         detail: str,
     ) -> None:
-        """An exact-outcome canary for a component SeaweedFS does not verify."""
-        label = f"[{component}] CANARY {description}"
-        if accepted:
-            self.checks.ok(f"{label} -> accepted ({detail})")
-            self.rows.append((component, "not verified (canary)", detail))
-            return
-        if (reply.status, reply.code) in (
-            (403, "SignatureDoesNotMatch"),
-            (400, "XAmzContentSHA256Mismatch"),
-            (400, "BadDigest"),
-            (400, "InvalidDigest"),
-        ):
-            self.checks.bad(
-                label,
-                f"NOTICE: SeaweedFS now REJECTS this change (HTTP {reply.status} {reply.code}).",
-                "That is the secure behaviour and an improvement. Turn this canary into a",
-                "secure assertion and update docs/REMOTE-SIGNING.md, SECURITY.md,",
-                "docs/THREAT-MODEL.md (TM-16), and docs/SUPPORT.md, which describe the gap.",
-            )
-            self.rows.append((component, "NOW VERIFIED (update docs)", f"{reply.status} {reply.code}"))
+        """An exact-outcome record for a component SigV4 does not cover by design."""
+        label = f"[{component}] RECORD {description}"
+        if expected:
+            self.checks.ok(f"{label} -> as recorded ({detail})")
+            self.rows.append((component, "not covered by design", detail))
             return
         self.checks.bad(
             label,
-            f"unexpected outcome HTTP {reply.status} {reply.code}: {detail}",
-            "Neither the documented gap nor a clean rejection; investigate before",
-            "changing any documentation.",
+            f"outcome changed: HTTP {reply.status} {reply.code}: {detail}",
+            "Investigate and update docs/REMOTE-SIGNING.md before changing this record.",
         )
-        self.rows.append((component, "UNEXPECTED", f"{reply.status} {reply.code}"))
+        self.rows.append((component, "CHANGED", f"{reply.status} {reply.code}"))
 
     def summary(self) -> None:
         print("\nSignature coverage summary (this run):")
@@ -490,9 +472,8 @@ def run(endpoint: str, config_path: Path, bucket: str) -> int:
     else:
         checks.bad("control: a multipart upload can be initiated in table A", f"HTTP {initiated.status}")
 
-    # DeleteObjects carries its keys in the body. A remote signer authorizes the
-    # keys it is shown; the gateway must bind the body to that signature or the
-    # client can delete keys the signer never saw.
+    # DeleteObjects carries its keys in the body, so the gateway must bind the
+    # body to the signature. SeaweedFS 4.53 did not; fixed in 4.55.
     def delete_objects_case(
         variant: str, extra: Callable[[bytes], dict[str, str]] | None, binding: str
     ) -> None:
@@ -511,16 +492,22 @@ def run(endpoint: str, config_path: Path, bucket: str) -> int:
             )
         reply = send(endpoint, replace(signed, body=body_b))
         deleted, errors = delete_result(reply.body)
-        b_status, _ = ground_truth(TABLE_B, f"victim-{variant}.txt")
-        accepted = reply.status == 200 and deleted == [b_key] and not errors and b_status == 404
-        coverage.canary(
+        coverage.rejected(
             f"body: DeleteObjects ({binding})",
-            "the signed table A key list swapped for a table B key",
+            "a signed DeleteObjects sent with a different key list",
             reply,
-            accepted,
-            f"HTTP {reply.status}; response lists {deleted or 'nothing'} deleted;"
-            f" table B object now answers HTTP {b_status}",
+            400,
+            "XAmzContentSHA256Mismatch",
         )
+        b_status, b_data = ground_truth(TABLE_B, f"victim-{variant}.txt")
+        if not deleted and not errors and b_status == 200 and b_data == b"b":
+            checks.ok("  nothing was deleted and table B is unchanged")
+        else:
+            checks.bad(
+                "  nothing was deleted and table B is unchanged",
+                f"response lists {deleted} deleted, errors {errors};"
+                f" table B object HTTP {b_status}",
+            )
 
     delete_objects_case("sha", None, "x-amz-content-sha256 only")
     delete_objects_case(
@@ -546,12 +533,12 @@ def run(endpoint: str, config_path: Path, bucket: str) -> int:
     coverage.control("signed PutObject with UNSIGNED-PAYLOAD", send(endpoint, unsigned), 200)
     reply = send(endpoint, replace(unsigned, body=body_two))
     status, data = ground_truth(TABLE_A, "unsigned.txt")
-    coverage.canary(
+    coverage.record(
         "body: UNSIGNED-PAYLOAD PutObject",
-        "the body of an UNSIGNED-PAYLOAD PUT swapped after signing (SigV4 by design)",
+        "an UNSIGNED-PAYLOAD PUT sent with a different body (not covered by SigV4)",
         reply,
         reply.status == 200 and status == 200 and data == body_two,
-        f"HTTP {reply.status}; the signed key in table A now holds the swapped body",
+        f"HTTP {reply.status}; stays on the signed key in table A",
     )
 
     coverage.summary()

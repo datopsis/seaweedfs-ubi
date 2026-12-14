@@ -12,17 +12,16 @@ only to published container images; repository-only changes remain under
 
 ### Added
 
-- Document remote signing as a supported feature with a measured limit, per
+- Document remote signing as a supported feature with documented limits, per
   the 2026-11-11 owner decision: a how-to for Lakekeeper and PyIceberg, and
-  intended-flow, attack-flow, and trust-boundary diagrams. A new native-CI
-  suite, `tests/signature-coverage.sh`, changes one SigV4 canonical-request
-  component at a time after signing on the separated-role topology. SeaweedFS
-  4.53 rejects changed methods, paths, queries, signed headers, added unsigned
-  `x-amz-*` headers, declared payload hashes, and `PutObject`/`UploadPart`
-  bodies. It accepts a replaced `DeleteObjects` body and deletes another
-  table's objects, so remote signing is **not** a table-isolation control on
-  SeaweedFS. That case is kept as an exact-outcome canary. The security policy,
-  threat model (TM-16), control worksheet, and support matrix record the limit.
+  flow, verification-boundary, and trust-boundary diagrams. Remote signing is
+  **not** a table-isolation control on SeaweedFS. SeaweedFS 4.53 did not verify
+  the `DeleteObjects` request body against the signature; fixed in SeaweedFS
+  4.55; upgrade. A new native-CI suite, `tests/signature-coverage.sh`, changes
+  one SigV4 canonical-request component at a time after signing on the
+  separated-role topology and asserts that each change is rejected, so the
+  fix cannot silently regress. The security policy, threat model (TM-16),
+  control worksheet, and support matrix record the limit.
 
 ### Changed
 

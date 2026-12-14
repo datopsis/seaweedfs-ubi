@@ -1,21 +1,20 @@
 # Remote signing with this image
 
 > [!CAUTION]
-> **On SeaweedFS 4.53, remote signing does not keep a client inside its
-> table.** It was measured, not assumed: a client holding a remote signature
-> for a `DeleteObjects` request in its own table can replace the request body
-> after signing and delete objects in **any other table** the signing identity
-> can reach. SeaweedFS accepts the changed request and deletes the other
-> table's objects. Use remote signing only where every client that can obtain
-> a signature is already trusted with every table the signing identity covers.
-> Where table isolation matters, the signature is not the control; see
+> **Use SeaweedFS 4.55 or later.** SeaweedFS 4.53 did not verify the
+> `DeleteObjects` request body against the signature; this is fixed in
+> SeaweedFS 4.55. Upgrade any deployment that uses remote signing.
+>
+> Even on a fixed release, remote signing is **not** this project's
+> table-isolation control: every remote-signed request runs with the signing
+> identity's authority. Where table isolation matters, see
 > [what to use instead](#what-to-use-when-table-isolation-matters).
 
 Remote signing is a **supported feature with documented limits** in this
 project (owner decision, 2026-11-11; see [SUPPORT.md](SUPPORT.md)). It is **not
 a table-isolation control on SeaweedFS**. This document explains how to use it,
-exactly which parts of a signed request SeaweedFS checks, what the unchecked
-part allows, and the evidence behind each statement.
+which parts of a signed request SeaweedFS checks, its limits, and the evidence
+behind each statement.
 
 ## Contents
 
@@ -26,7 +25,6 @@ part allows, and the evidence behind each statement.
 - [Diagrams](#diagrams)
 - [Comparison with Lakekeeper's statement](#comparison-with-lakekeepers-statement)
 - [Evidence and what it does not prove](#evidence-and-what-it-does-not-prove)
-- [Draft upstream note](#draft-upstream-note-not-filed)
 
 ## What remote signing is
 
@@ -56,7 +54,7 @@ them.
 ### 1. Give the signer its own S3 identity
 
 The signer identity is the authority every remote-signed request carries, so
-**its scope is the blast radius of the limit described below.** Scope it to the
+**its scope bounds what any remote-signed request can do.** Scope it to the
 warehouse bucket only, and give each trust domain its own bucket and its own
 signer identity. Do not reuse an administrator identity.
 
@@ -170,57 +168,36 @@ entirely.
 
 ## Limits and risks
 
-### The measured gap: `DeleteObjects` bodies are not bound to the signature
+### Version requirement
 
-`DeleteObjects` (`POST /<bucket>?delete`) carries the keys to delete in its XML
-body. The signer sees that body: PyIceberg sends it to the sign endpoint
-precisely so "the signing service \[can\] authorize the keys being deleted", and
-Lakekeeper authorizes the keys it is shown. SigV4 binds a body to a signature
-only through the `x-amz-content-sha256` header: the header's *value* is signed,
-and the server must then hash the body it actually received and compare.
+SeaweedFS 4.53 did not verify the `DeleteObjects` request body against the
+signature; this is fixed in SeaweedFS 4.55. Remote signing must not be used
+with SeaweedFS 4.53 or earlier. This image locks a fixed release, and
+`tests/signature-coverage.sh` asserts on every CI run that a changed
+`DeleteObjects` body is rejected, so the fix cannot silently regress.
 
-SeaweedFS 4.53 includes the declared value in its signature check but **never
-hashes the `DeleteObjects` body it receives** (`DeleteMultipleObjectsHandler` reads it with
-`io.ReadAll` and parses it directly). `tests/signature-coverage.sh` measured the
-consequence with the same signature reused:
+### Why remote signing is still not a table-isolation control
 
-| Request as sent | Outcome on 4.53 |
-| --- | --- |
-| Signed `DeleteObjects` listing a table A key, unchanged | accepted; the table A key is deleted |
-| The same signature, body replaced by a table B key | **accepted; the table B object is deleted** |
-| As above, with a signed `Content-MD5` of the original body | **accepted; the table B object is deleted** |
-| As above, with a signed `x-amz-checksum-crc32` of the original body | **accepted; the table B object is deleted** |
-
-### What this allows in this deployment
-
-The changed request carries the signer identity's authority, not the client's.
-With the identity in [step 1](#1-give-the-signer-its-own-s3-identity), a client
-that may write **one** table can delete objects in **every** table of the
-warehouse bucket: other tables' data files, manifests, and metadata JSON. An
-Iceberg table whose metadata file is deleted is unreadable. The catalog's audit
-log records an approved delete in the client's own table.
-
-The gap is bounded by the signer identity, not by the catalog:
-
-- objects in buckets the signer identity cannot write are out of reach;
-- a client that can obtain any `DeleteObjects` signature can use it, including
-  for an empty or harmless key list;
-- each signature remains usable for up to 15 minutes (below).
+Every remote-signed request carries the signer identity's authority, not the
+client's. The catalog's per-table decision is enforced only to the extent that
+the gateway verifies every part of the request the catalog approved. This
+repository measures the components listed [below](#what-seaweedfss-signature-check-covers)
+on the locked release; it does not prove that no other request shape escapes
+the check. Credential vending does not depend on that property, so it is the
+isolation control. Keep the signer identity scoped to one bucket and one trust
+domain.
 
 ### Other properties to know
 
 - **Replay.** SeaweedFS accepts a request whose `x-amz-date` is within 15 minutes
-  of its clock (`auth_signature_v4.go:647–652`) and keeps no record of used
-  signatures. The suite reuses each signature several times. AWS S3 behaves the
-  same way; TLS is what stops a third party from capturing one.
+  of its clock and keeps no record of used signatures. AWS S3 behaves the same
+  way; TLS is what stops a third party from capturing a signature.
 - **`UNSIGNED-PAYLOAD`.** When the signer signs `UNSIGNED-PAYLOAD`, SigV4 leaves
-  the body out by design, on every S3 implementation. The suite measures that
-  the body of such a `PutObject` can be replaced; the change stays on the key the
-  catalog approved and cannot reach another table.
-- **`CompleteMultipartUpload`.** By source reading, its XML body is not hashed
-  either (`s3api_object_handlers_multipart.go:166`). Its upload ID and key are in
-  the signed query and path, and its parts belong to that upload, so a changed
-  part list stays inside the approved upload. **Not measured.**
+  the body out by design, on every S3 implementation. The suite records that the
+  body of such a `PutObject` is not covered; the request stays on the key the
+  catalog approved.
+- **`CompleteMultipartUpload`.** Its body has not been measured. Its upload ID
+  and key are in the signed query and path.
 - **Unsigned ordinary headers.** Headers outside `SignedHeaders` that do not
   start with `x-amz-` (for example `Content-Type`, `Range`, `If-Match`) are not
   covered, as SigV4 allows. They cannot change the bucket, key, or operation.
@@ -232,11 +209,10 @@ The gap is bounded by the signer identity, not by the catalog:
 
 Credential vending issues the client its own short-lived credentials, restricted
 by a session policy to the table's location. The store then evaluates every
-request against the **client's** policy rather than the warehouse's, so a body
-the store does not hash can only name keys the client may already touch.
-SeaweedFS 4.53 implements STS `AssumeRole` with session policies. In this
-repository, IAM/STS credential vending is **unsupported** until its own
-adversarial qualification passes; see [SUPPORT.md](SUPPORT.md).
+request against the **client's** policy rather than the warehouse's. SeaweedFS
+implements STS `AssumeRole` with session policies. In this repository, IAM/STS
+credential vending is **unsupported** until its own adversarial qualification
+passes; see [SUPPORT.md](SUPPORT.md).
 
 Until then, if table isolation matters, use a separate bucket and a separate
 signer identity per trust domain, so the signer's authority is no wider than
@@ -244,30 +220,23 @@ what each client may do.
 
 ## What SeaweedFS's signature check covers
 
-Read from the locked upstream source (`4.53`, commit `4ab66fb76`) and measured
-on the real image. Paths are under `weed/s3api/`.
-
-The canonical request SeaweedFS rebuilds and HMACs is
+Measured on the locked release by `tests/signature-coverage.sh`. The canonical
+request SeaweedFS rebuilds and HMACs is
 `method \n path \n query \n canonical headers \n signed header names \n
-payload hash` (`getCanonicalRequest`, `auth_signature_v4.go:1197–1209`), built
-by `verifyV4Signature` (`auth_signature_v4.go:258–421`).
+payload hash` (`getCanonicalRequest`, built by `verifyV4Signature` in
+`weed/s3api/auth_signature_v4.go`).
 
-| Component | Source of the value SeaweedFS signs | Changed after signing (measured) |
+| Component | What SeaweedFS signs or checks | Changed after signing (asserted) |
 | --- | --- | --- |
 | Method | `r.Method` | rejected, `403 SignatureDoesNotMatch` |
-| Path | the escaped request path, and its once-decoded form (`:359–387`) | rejected, `403 SignatureDoesNotMatch` |
-| Query: value changed, parameter added, parameter removed | every query parameter, sorted (`getCanonicalQueryString`, `:745–754`) | rejected, `403 SignatureDoesNotMatch` |
-| Signed header: value changed (`x-amz-copy-source`), removed (`Range`), `Host`, `x-amz-date` | the headers named in `SignedHeaders` (`extractSignedHeaders`, `:993–1021`) | rejected, `403 SignatureDoesNotMatch` |
-| Unsigned `x-amz-*` header added (`x-amz-copy-source`) | refused outright by `verifySignedHeadersCoverage` (`:962–990`) | rejected, `403 SignatureDoesNotMatch` |
-| Declared payload hash (`x-amz-content-sha256`) | the header value, as the last canonical line (`:654–669`) | rejected, `403 SignatureDoesNotMatch` |
-| Body of `PutObject` and `UploadPart` | hashed while streaming and compared with the declared value (`getRequestDataReader`, `s3api_put_object_helper.go:20–47`) | rejected, `400 XAmzContentSHA256Mismatch`; nothing stored |
-| Body of `DeleteObjects` | **not hashed**: `DeleteMultipleObjectsHandler` reads it with `io.ReadAll` (`s3api_object_handlers_delete.go:434–449`) | **accepted; the other table's object is deleted** |
-| Body under `UNSIGNED-PAYLOAD` | not covered, by SigV4 design | accepted; stays on the signed key |
-
-The body check is the only one that is not part of the signature itself, and
-it exists only in the helper that `PutObject` (`s3api_object_handlers_put.go:157`)
-and `UploadPart` (`s3api_object_handlers_multipart.go:397`) call. Every other
-handler that reads a body reads it unchecked.
+| Path | the escaped request path, and its once-decoded form | rejected, `403 SignatureDoesNotMatch` |
+| Query: value changed, parameter added, parameter removed | every query parameter, sorted (`getCanonicalQueryString`) | rejected, `403 SignatureDoesNotMatch` |
+| Signed header: value changed (`x-amz-copy-source`), removed (`Range`), `Host`, `x-amz-date` | the headers named in `SignedHeaders` (`extractSignedHeaders`) | rejected, `403 SignatureDoesNotMatch` |
+| Unsigned `x-amz-*` header added (`x-amz-copy-source`) | refused by `verifySignedHeadersCoverage` | rejected, `403 SignatureDoesNotMatch` |
+| Declared payload hash (`x-amz-content-sha256`) | the header value, as the last canonical line | rejected, `403 SignatureDoesNotMatch` |
+| Body of `PutObject` and `UploadPart` | hashed and compared with the declared value | rejected, `400 XAmzContentSHA256Mismatch`; nothing stored |
+| Body of `DeleteObjects` (declared SHA-256 alone, with `Content-MD5`, with `x-amz-checksum-crc32`) | hashed and compared with the declared value (SeaweedFS 4.55 and later; 4.53 did not) | rejected, `400 XAmzContentSHA256Mismatch`; nothing deleted |
+| Body under `UNSIGNED-PAYLOAD` | not covered, by SigV4 design | recorded as accepted; stays on the signed key |
 
 ## Diagrams
 
@@ -286,27 +255,26 @@ sequenceDiagram
     L-->>E: SigV4 Authorization made with the warehouse identity
     E->>S: the signed request
     S->>S: rebuild canonical request and compare HMAC
+    S->>S: compare the body with the signed payload hash
     S->>S: authorize as the warehouse identity
     S-->>E: response
 ```
 
-### Risk flow: the unchecked body crosses the table boundary
+### Verification boundary
+
+What the gateway must check before it executes a remote-signed request. Every
+check must pass; the request then runs with the signer's authority, not the
+client's.
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    participant E as Client allowed to write table A only
-    participant L as Lakekeeper
-    participant S as SeaweedFS 4.53 S3 gateway
-    E->>L: sign POST /warehouse?delete, body lists tables/a keys
-    L->>L: all keys are inside table A, allow
-    L-->>E: signature over method, path, query, headers, declared body hash
-    Note over E: keep every header, replace the body with tables/b keys
-    E->>S: same signature, swapped body
-    S->>S: canonical request uses the declared hash, HMAC matches
-    Note over S: DeleteObjects never hashes the body it received
-    S->>S: per-key check uses the warehouse identity, allowed
-    S-->>E: 200, table B objects deleted
+flowchart LR
+    request["Signed request<br/>as received"] --> sig{"Method, path, query,<br/>signed headers,<br/>declared payload hash<br/>match the signature?"}
+    sig -- no --> r1["403 SignatureDoesNotMatch"]
+    sig -- yes --> unsigned{"Any x-amz-* header<br/>outside SignedHeaders?"}
+    unsigned -- yes --> r1
+    unsigned -- no --> body{"Body matches the<br/>declared payload hash?<br/>PutObject, UploadPart,<br/>DeleteObjects on 4.55+"}
+    body -- no --> r2["400 XAmzContentSHA256Mismatch"]
+    body -- yes --> exec["Execute with the<br/>signer identity's authority"]
 ```
 
 ### Trust boundaries
@@ -320,7 +288,7 @@ flowchart LR
         lakekeeper["Lakekeeper<br/>decides table access<br/>holds the warehouse S3 secret"]
     end
     subgraph storage["Storage zone"]
-        gateway["SeaweedFS S3 gateway<br/>verifies SigV4<br/>authorizes as the warehouse identity"]
+        gateway["SeaweedFS S3 gateway, 4.55 or later<br/>verifies SigV4 and body hash<br/>authorizes as the warehouse identity"]
         internal["filer, master, volume<br/>never client reachable"]
     end
     engine -- "1. sign request, HTTPS" --> lakekeeper
@@ -328,34 +296,22 @@ flowchart LR
     engine -- "3. signed S3 request, HTTPS" --> gateway
     lakekeeper -- "own metadata reads and writes" --> gateway
     gateway --> internal
-    gap["Boundary gap on 4.53:<br/>the catalog decides on the body it was shown,<br/>the gateway executes the body it receives"]
-    gap -.-> gateway
 ```
 
 The catalog is the only component that knows table boundaries, and the gateway
 is the only component that executes requests. Remote signing is safe only if
-the gateway executes exactly what the catalog approved. For the `DeleteObjects`
-body on 4.53 it does not.
+the gateway executes exactly what the catalog approved.
 
 ## Comparison with Lakekeeper's statement
 
 Lakekeeper's [storage documentation](https://github.com/lakekeeper/lakekeeper/blob/main/docs/docs/storage.md)
-says that on SeaweedFS "a client can change a request after it was signed, for
-example to copy data from another table into its own or to delete files outside
-its table." Measured against SeaweedFS **4.53** in this image:
-
-- **"Delete files outside its table": reproduced.** The `DeleteObjects` body swap
-  above deletes another table's objects.
-- **"Copy data from another table into its own": not reproduced through the
-  signature.** The copy source travels in `x-amz-copy-source`. Changing a signed
-  copy source, or adding an unsigned one to a signed `PUT`, is rejected with
-  `403 SignatureDoesNotMatch`. This repository has not determined whether the
-  example describes an earlier SeaweedFS release, a different request shape, or
-  a signer that signs a copy source it did not check. It does not claim that no
-  other copy path exists; it claims only the cases measured.
-
-Lakekeeper's conclusion — use vended credentials on SeaweedFS when table
-isolation matters — stands on the delete case alone.
+lists SeaweedFS among stores that do not check every part of a signed request
+and recommends vended credentials for them. For SeaweedFS 4.53 that matched the
+`DeleteObjects` body, which is fixed in 4.55. Lakekeeper's other example,
+copying from another table, was not reproduced through the signature: changing
+a signed copy source, or adding an unsigned one, is rejected. This repository
+claims only the cases it measures. Vended credentials remain the recommended
+isolation control.
 
 ## Evidence and what it does not prove
 
@@ -367,12 +323,11 @@ with read, write, list, and tagging on that bucket. Each case sends a request
 signed by `signer` unchanged, then the same signature with exactly one component
 changed, and checks the outcome and the stored objects.
 
-- Each component that SeaweedFS verifies is an assertion of the secure outcome
-  with its exact status and error code; any other outcome fails the suite.
-- Each component it does not verify is an **exact-outcome canary**: it asserts
-  the precise observed outcome, fails on anything else, and fails with a
-  `NOTICE` if SeaweedFS starts rejecting the change, so this document cannot go
-  stale silently.
+- Each verified component is a regression assertion of the secure outcome with
+  its exact status and error code; any other outcome fails the suite.
+- The `UNSIGNED-PAYLOAD` case, which SigV4 does not cover by design, is an
+  exact-outcome record: it fails on any other outcome, so a behavior change is
+  noticed.
 - The suite prints a per-component summary table in the CI log.
 
 It does **not** run Lakekeeper or PyIceberg; it plays the signer itself with the
@@ -381,20 +336,6 @@ not establish behavior of any other SeaweedFS version, of presigned URLs, of
 virtual-host addressing, or of a deployment behind a proxy that sets
 `X-Forwarded-*` headers. The PyIceberg configuration above follows PyIceberg's
 source and is not exercised in CI.
-
-## Draft upstream note (not filed)
-
-Recorded here as a draft only; it has not been filed upstream.
-
-> **`DeleteObjects` body is not verified against `x-amz-content-sha256`
-> (4.53, `4ab66fb76`).** `getRequestDataReader` wraps the body in a SHA-256
-> verifier for `PutObject` and `UploadPart`, but `DeleteMultipleObjectsHandler`
-> reads `r.Body` directly. A SigV4 request whose declared payload hash covers
-> one key list is therefore accepted with a different key list. This matters
-> wherever signatures are produced by a party other than the sender, such as
-> Iceberg REST remote signing. Suggested fix: verify the declared hash (and a
-> supplied `Content-MD5` or `x-amz-checksum-*`) for every handler that reads a
-> request body, returning `XAmzContentSHA256Mismatch` on mismatch.
 
 ## Related documents
 
