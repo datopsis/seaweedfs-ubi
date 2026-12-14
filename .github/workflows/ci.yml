@@ -126,6 +126,19 @@ jobs:
           done
           podman version
 
+      - name: Propose signed 4.57 lock using existing acquisition tooling
+        run: >-
+          python3 scripts/update-lock.py --tag 4.57 --variant large_disk
+          --output "${RUNNER_TEMP}/seaweedfs-4.57.lock.json"
+
+      - name: Retain proposed architecture lock
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proposed-4.57-lock-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/seaweedfs-4.57.lock.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Validate reviewed artifact lock
         run: python3 .github/scripts/check_artifact_lock.py artifacts/seaweedfs.lock.json
 
