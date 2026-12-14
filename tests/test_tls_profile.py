@@ -6,12 +6,14 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from contextlib import nullcontext
+from unittest.mock import Mock
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / 'scripts/lib'), str(REPO / 'tests/tls')]
 from tls_profile import arguments, render, security, validate
 from pki import ca, leaf, ssl
-from qualify import plaintext_refused, hostname_mutation_refused
+from qualify import plaintext_refused, hostname_mutation_refused, registered_capacity, strict_discovery_outcome, Qualification
 
 
 class ProfileTests(unittest.TestCase):
@@ -61,6 +63,53 @@ class ProfileTests(unittest.TestCase):
         for logs in ('', 'deadline exceeded', 'tls: bad certificate',
                      'x509: certificate signed by unknown authority'):
             self.assertFalse(hostname_mutation_refused(False, logs))
+
+    def test_registered_storage_requires_native_node_and_growth_capacity(self):
+        def topology(free, url='volume:8080'):
+            return {'Topology': {'Free': free, 'DataCenters': [
+                {'Racks': [{'DataNodes': [{'Url': url, 'Max': 10}]}]}]}}
+        self.assertTrue(registered_capacity(topology(7)))
+        for document in ({}, {'Topology': {'Free': 10}}, topology(6),
+                         topology('7'), topology(True), topology(10, 'foreign:8080')):
+            self.assertFalse(registered_capacity(document))
+
+    def test_strict_discovery_canary_requires_exact_rejection_and_no_success(self):
+        rejection = 'AuthenticateServer: untrusted server identity [master master]'
+        self.assertEqual(strict_discovery_outcome(rejection), 'REJECTED-CANARY')
+        for log in ('', 'deadline exceeded', 'untrusted server identity [volume volume]'):
+            self.assertEqual(strict_discovery_outcome(log), 'UNVERIFIED')
+        success = 'LockRing: s3@s3:18333 received ring update v123: [filer:8888]'
+        self.assertEqual(strict_discovery_outcome(rejection + success), 'UNEXPECTED-DISCOVERY')
+
+    def test_failed_write_preserves_bucket_for_cleanup_after_tls_restoration(self):
+        suite = object.__new__(Qualification)
+        suite.serial = 0
+        suite.pending_buckets = set()
+        suite.storage_ready = Mock()
+        client = Mock()
+        client.create_bucket.return_value.status = 200
+        client.put_object.return_value.status = 500
+        suite.object_client = lambda: nullcontext(client)
+        with self.assertRaisesRegex(AssertionError, 'write object: HTTP 500'):
+            suite.roundtrip()
+        self.assertEqual(suite.pending_buckets, {'tls-1'})
+        client.delete_object.return_value.status = 204
+        client.delete_bucket.return_value.status = 204
+        suite.cleanup_pending_buckets()
+        self.assertEqual(suite.pending_buckets, set())
+        client.put_object.assert_called_once()
+        client.delete_bucket.assert_called_once_with('tls-1')
+
+    def test_failed_cleanup_cannot_release_capacity_as_if_successful(self):
+        suite = object.__new__(Qualification)
+        suite.pending_buckets = {'tls-1'}
+        client = Mock()
+        client.delete_object.return_value.status = 500
+        suite.object_client = lambda: nullcontext(client)
+        with self.assertRaises(AssertionError):
+            suite.cleanup_pending_buckets()
+        self.assertEqual(suite.pending_buckets, {'tls-1'})
+        client.delete_bucket.assert_not_called()
 
     def test_valid(self):
         self.check()

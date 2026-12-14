@@ -1,8 +1,8 @@
 """Fail-closed validation of the bounded Phase A four-role fixture profile.
 
 This is a host-side preflight, not a runtime image guard or TLS qualification.
-Only this exact rendered recipe is admitted; unresolved native per-target policy
-still blocks Phase A. No third-party Python packages or image changes are required.
+Only this exact rendered recipe is admitted; native per-target policy gaps are
+qualified by exact-outcome canaries and documented residual risk. No third-party Python packages or image changes are required.
 """
 
 import json
@@ -145,4 +145,4 @@ if __name__ == '__main__':
     except (ValueError, KeyError, OSError) as error:
         print(f'REFUSED: {error}', file=sys.stderr)
         sys.exit(78)
-    print('Profile preflight passed; Phase A remains blocked by native gRPC identity policy.')
+    print('Profile preflight passed; native canaries and residual-risk review remain required.')

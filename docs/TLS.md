@@ -4,7 +4,8 @@ What a `security.toml` actually closes, what it leaves open, and why the
 difference matters more than the configuration itself.
 
 The expanded [Phase A qualification](TLS-PHASE-A.md) adds a separate all-listener
-profile and records the native gRPC identity blocker. Phase A is not complete.
+profile, native hostname rejection tests and exact-outcome upstream identity
+canary with accepted interim trust. Overall Phase A completion is not claimed.
 
 The historical write-JWT profile below was measured by `tests/inter-component.sh`, which runs the
 cluster twice — once without the file and once with it — and probes the volume

@@ -135,13 +135,17 @@ require wrong-DNS-SAN server leaves to prevent real object operations with an
 explicit hostname-verification diagnostic, then restore valid leaves and
 require the object controls to pass. Unexpected acceptance fails CI.
 
-Strict per-target outbound identity remains a separate requirement. The 4.57
-source supplies per-target selectors for filer, but S3 still loads one
-`grpc.client` option for filer calls and master discovery; master also shares
-one option across master/volume targets. The fixture retains its filer-only S3
-allowlist. It must not broaden that list to hide rejected discovery. Remaining
-native policy gaps fail the suite; no green acceptance canary, binary patch,
-exemption or Phase A completion claim is permitted.
+Owner Phase A decision 3 (2026-11-12, reaffirmed 2026-11-16 and 2026-12-14)
+records upstream strict identity gaps as exact-outcome canaries plus residual
+risk. The 4.57 strict fixture retains its filer-only S3 server allowlist and
+requires today's exact master discovery rejection; changed behavior fails CI.
+Matching the canary does not claim per-target selection is implemented.
+The owner accepts interim shared S3 outbound trust `{filer, master}`, with host
+verification still on, while upstream supplies no per-call selector for that
+path. This deployment decision is separate from the strict canary fixture.
+Master also shares an outbound master/volume option. CA issuance, client
+admission and private network boundaries remain necessary. No passing hostname,
+client-admission or object assertion is relaxed by the canary.
 
 See [the qualification boundary](docs/TLS-PHASE-A.md). This phase covers
 transport and peer identity. OpenID/user authentication belongs to Phase B;

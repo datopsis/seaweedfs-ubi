@@ -2,10 +2,12 @@
 
 Reports exact current behavior separately from Phase A acceptance. Private PKI,
 S3 credentials and raw container logs never enter the report. Any unexpected
-outcome fails the suite. Known native-policy gaps are BLOCKER rows, not passes.
+outcome fails the suite. Owner-accepted upstream gaps have exact CANARY rows
+and explicit residual risk; hostname rejection remains a required PASS.
 """
 import argparse
 import base64
+from contextlib import contextmanager
 import hashlib
 import hmac
 import json
@@ -57,6 +59,26 @@ def hostname_mutation_refused(accepted, logs):
         r'certificate is valid for wrong\.invalid, not [^\s"\\]+', logs))
 
 
+def registered_capacity(document):
+    topology = document.get('Topology', {})
+    free = topology.get('Free')
+    if type(free) is not int or free < 7:
+        return False
+    return any(node.get('Url') == 'volume:8080' and type(node.get('Max')) is int
+               and node['Max'] >= 7
+               for dc in topology.get('DataCenters') or []
+               for rack in dc.get('Racks') or []
+               for node in rack.get('DataNodes') or [])
+
+
+def strict_discovery_outcome(logs):
+    if re.search(r'LockRing: s3@[^"\s]+ received ring update v[0-9]+', logs):
+        return 'UNEXPECTED-DISCOVERY'
+    if 'AuthenticateServer: untrusted server identity [master master]' in logs:
+        return 'REJECTED-CANARY'
+    return 'UNVERIFIED'
+
+
 class Qualification:
     def __init__(self, work, report):
         self.work, self.report = work, report
@@ -68,6 +90,7 @@ class Qualification:
         self.diagnostics = {}
         self.cleanup_complete = False
         self.serial = 0
+        self.pending_buckets = set()
         self.signing_key = secrets.token_hex(32)
         self.pki = work / 'pki'
         self.pki.mkdir()
@@ -87,8 +110,8 @@ class Qualification:
     def row(self, listener, case, expected, actual, detail=''):
         match = expected == actual
         status = 'PASS' if match else 'FAIL'
-        if match and expected.endswith('-BLOCKER'):
-            status = 'BLOCKER'
+        if match and expected.endswith('-CANARY'):
+            status = 'CANARY'
         self.rows.append(dict(listener=listener, case=case, expected=expected,
                               actual=actual, status=status, detail=detail))
         print(f'{status}: {listener} {case}: {actual} {detail}', flush=True)
@@ -285,8 +308,8 @@ class Qualification:
             raise AssertionError(f'valid {role}/{grpc} operation failed: curl={result.returncode}; '
                                  + result.stderr.decode(errors='replace') + '; ' + str(re.findall(rb'grpc-(?:status|message):[^\r\n]*', result.stdout)))
 
-    def roundtrip(self):
-        self.serial += 1
+    @contextmanager
+    def object_client(self):
         # Resolve only the fixture name; TLS still verifies the real URL host.
         original = socket.getaddrinfo
         def resolve(host, *args, **kwargs):
@@ -298,10 +321,53 @@ class Qualification:
                               ca_bundle=str(self.pki / 'ca.crt'))
             assert client.context.check_hostname and client.context.verify_mode == ssl.CERT_REQUIRED
             client.context.load_cert_chain(self.pki / 'probe-client.crt', self.pki / 'probe-client.key')
+            yield client
+        finally:
+            socket.getaddrinfo = original
+
+    def storage_ready(self):
+        # A listening master is not proof of registered writable storage.
+        # Seven slots are the upstream default growth batch for a new collection.
+        deadline = time.monotonic() + 60
+        sample = {}
+        observations = 0
+        while time.monotonic() < deadline:
+            observations += 1
+            result = self.curl('master', False, path='/dir/status')
+            if result.returncode == 0 and b'200 OK' in result.stdout:
+                sample = json.loads(result.stdout.partition(b'\r\n\r\n')[2])
+                volume = self.curl('volume', False, path='/readyz')
+                if registered_capacity(sample) and volume.returncode == 0 and b'200 OK' in volume.stdout:
+                    self.diagnostics.setdefault('storage_checks', []).append(
+                        {'free': sample['Topology']['Free'], 'observations': observations})
+                    self.row('volume', 'registered-storage-capacity', 'READY', 'READY',
+                             'master reports volume:8080 registered and >=7 free volume slots; volume /readyz=200')
+                    return
+            time.sleep(0.25)  # Poll the condition; never retry the object write.
+        self.diagnostics['storage_readiness'] = sample
+        raise AssertionError('registered writable storage deadline exceeded: volume /readyz=200 and >=7 free slots required')
+
+    def cleanup_pending_buckets(self):
+        # Failed negative controls may already have allocated collection volumes.
+        # Restore valid TLS first; cleanup is not a retry of the failed assertion.
+        with self.object_client() as client:
+            for bucket in sorted(self.pending_buckets):
+                deleted = client.delete_object(bucket, 'object')
+                assert deleted.status in (204, 404), f'negative fixture object cleanup: HTTP {deleted.status}'
+                removed = client.delete_bucket(bucket)
+                assert removed.status in (204, 404), f'negative fixture bucket cleanup: HTTP {removed.status}'
+                self.pending_buckets.remove(bucket)
+
+    def roundtrip(self, check_storage=True):
+        self.serial += 1
+        if check_storage:
+            self.storage_ready()
+        with self.object_client() as client:
             bucket = f'tls-{self.serial}'
             payload = b'verified transport\n' * 131072
             created = client.create_bucket(bucket)
             assert created.status == 200, f'create bucket: HTTP {created.status}'
+            self.pending_buckets.add(bucket)
             put = client.put_object(bucket, 'object', payload)
             assert put.status == 200, f'write object: HTTP {put.status}'
             got = client.get_object(bucket, 'object')
@@ -312,8 +378,7 @@ class Qualification:
             assert absent.status == 404, f'post-delete read: HTTP {absent.status}'
             removed = client.delete_bucket(bucket)
             assert removed.status == 204, f'delete bucket: HTTP {removed.status}'
-        finally:
-            socket.getaddrinfo = original
+            self.pending_buckets.remove(bucket)
 
     def inventory(self):
         for role in ROLES:
@@ -408,23 +473,20 @@ class Qualification:
             self.roundtrip()
 
     def native_target_policy(self):
-        # S3 still reuses its filer-only dial policy for master discovery.
-        # Require a positive discovery result; absence of an error is no proof.
-        exact = 'AuthenticateServer: untrusted server identity [master master]'
+        # Owner Phase A decision 3: assert the upstream gap exactly, without
+        # treating an expected gap as a failed control or relaxing host checks.
         deadline = time.monotonic() + 15
         actual = 'UNVERIFIED'
         while time.monotonic() < deadline:
             result = self.run('logs', self.names['s3'])
             logs = (result.stdout + result.stderr).decode(errors='replace')
-            if exact in logs:
-                actual = 'REJECTED'
-                break
-            if re.search(r'LockRing: s3@[^"\s]+ received ring update v[0-9]+', logs):
-                actual = 'DISCOVERED'
+            actual = strict_discovery_outcome(logs)
+            if actual != 'UNVERIFIED':
                 break
             time.sleep(0.25)
-        self.row('s3->master/grpc', 'native-per-target-policy', 'DISCOVERED', actual,
-                 'requires a received master lock-ring update under the unchanged filer-only allowlist')
+        self.row('s3->master/grpc', 'native-per-target-policy', 'REJECTED-CANARY', actual,
+                 'strict filer-only fixture: exact master-identity rejection; '
+                 'owner accepts interim {filer, master} outbound trust with residual per-target risk')
 
     def native_hostname_rejections(self):
         # Fresh role processes and separate HTTPS leaves isolate gRPC identity.
@@ -435,7 +497,7 @@ class Qualification:
                 accepted = False
                 try:
                     self.start_all(wait_ready=False)
-                    self.roundtrip()
+                    self.roundtrip(check_storage=False)
                     accepted = True
                 except (AssertionError, OSError):
                     pass  # Only an explicit hostname-mismatch diagnostic can admit this refusal.
@@ -446,6 +508,7 @@ class Qualification:
             finally:
                 self.copy_leaf(role, 'grpc', role + '-valid')
                 self.start_all()
+                self.cleanup_pending_buckets()
             self.roundtrip()
             self.row(role + '/grpc', 'native-restored-server-control', 'SUCCEEDED', 'SUCCEEDED')
 

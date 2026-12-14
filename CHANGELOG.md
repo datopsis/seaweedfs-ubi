@@ -37,8 +37,10 @@ only to published container images; repository-only changes remain under
 ### Fixed
 
 - Stack Phase A on SeaweedFS 4.57 and #82. Require native gRPC host verification,
-  wrong-SAN rejection and restored valid controls. Unmet per-target policy fails
-  qualification rather than passing an expected-blocker canary.
+  wrong-SAN rejection and restored valid controls. Record the upstream per-target
+  gap as an exact-outcome canary and documented interim trust, per owner policy.
+  Clean up failed-control buckets and wait for registered storage capacity before
+  positive object controls.
 
 - Gate native Trivy and Grype HIGH/CRITICAL fixes on availability in the exact
   pinned UBI base's repositories for each architecture. Defer only RPM fixes
