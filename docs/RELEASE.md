@@ -42,13 +42,11 @@ and [verification guide](https://docs.sigstore.dev/cosign/verifying/verify/).
    merely supplying mutually consistent local files is not registry evidence.
 2. Run fixed High/Critical Trivy **and** Grype gates, retain full inventories
    and release-digest-bound SPDX SBOMs, and resolve or formally disposition
-   findings under the existing policy. The current development-image scans
-   are report-only; they cannot be reused
-   as a passing release gate. The paired-inventory evaluator in
-   `tests/lib/vulnerability_gate.py` is available but is not yet connected to
-   candidate admission. The 4.53 inventories are historical;
-   see [4.57 qualification](UPGRADE-4.57.md) for current evaluator results.
-   No exception is approved and release publication remains disabled.
+   findings under the existing policy. Native CI enforces the installable-UBI-fix
+   policy in SECURITY.md, but development-image results cannot substitute for
+   candidate-bound admission. The 4.53 inventories are historical; see
+   [4.57 qualification](UPGRADE-4.57.md) for current evidence.
+   No non-RPM exception is approved and release publication remains disabled.
 3. Run both-architecture, real-host, security, and topology qualification
    against the candidate digest. Complete requirements/control mapping,
    independent cyber review, and the SCAP evidence boundary. A single-container

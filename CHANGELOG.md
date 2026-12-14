@@ -36,6 +36,15 @@ only to published container images; repository-only changes remain under
 
 ### Fixed
 
+- Gate native Trivy and Grype HIGH/CRITICAL fixes on availability in the exact
+  pinned UBI base's repositories for each architecture. Defer only RPM fixes
+  proven unavailable, retaining vendor versions in summaries and evidence;
+  query failures and non-RPM fixes remain blocking. Add native RPM comparison,
+  error-path and tracker tests, and scheduled change-only deferred-fix tracking.
+  The build has no RPM lock; refresh the UBI Minimal and Micro base digests
+  to UBI 9.9 so inherited RPMs include the installable libgcc fixes on both
+  architectures. The upstream binary is inherited from the 4.57 upgrade.
+
 - Disable and guard 4.57 standalone MQ broker startup to preserve the supported
   listener boundary. Refresh both UBI 9.9 base pins for the published glibc fixes.
 
