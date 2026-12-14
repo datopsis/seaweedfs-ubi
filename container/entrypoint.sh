@@ -122,7 +122,7 @@ refuse_mini_unsupported_services() {
 			previous=""
 			continue
 		fi
-		for flag in -webdav --webdav -admin.ui --admin.ui; do
+		for flag in -webdav --webdav -admin.ui --admin.ui -mq.broker --mq.broker; do
 			case "$argument" in
 			"$flag") previous="$flag" ;;
 			"$flag"=*)
@@ -352,14 +352,15 @@ main() {
 		[ "$allow_plaintext_beside_tls" = true ] ||
 			require_no_plaintext_beside_tls mini "s3." "$@"
 
-		# mini enables more than the object store by default. Neither WebDAV
-		# nor the Admin UI is in the supported standalone boundary. Explicit
+		# mini enables more than the object store by default. WebDAV, the MQ
+		# broker and the Admin UI are outside the standalone boundary. Explicit
 		# true flags cannot override that boundary. Disabling the UI removes
 		# its management routes, but mini still opens admin health/metrics HTTP
 		# and worker gRPC listeners, which must stay network-isolated.
 		refuse_mini_unsupported_services "$@"
 		has_flag -webdav "$@" || injected+=(-webdav=false)
 		has_flag -admin.ui "$@" || injected+=(-admin.ui=false)
+		has_flag -mq.broker "$@" || injected+=(-mq.broker=false)
 
 		# 4.53 otherwise adds 12535/22535 alongside the legacy admin ports.
 		# Keep the established standalone inventory and disable the extra pair.

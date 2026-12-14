@@ -25,18 +25,17 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import email.message
 import json
 import platform
 import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from verify import read_elf, sha256_of  # noqa: E402
+from download import DownloadError, get_json, pull_image  # noqa: E402
 
 REPOSITORY = "ghcr.io/chrislusf/seaweedfs"
 REGISTRY = "ghcr.io"
@@ -81,18 +80,6 @@ def run(argv: list[str], capture: bool = True) -> str:
         detail = (result.stderr or "").strip().splitlines()
         raise Failed(f"{argv[0]} failed: {detail[-1] if detail else result.returncode}")
     return (result.stdout or "").strip()
-
-
-def get_json(url: str, headers: dict[str, str]) -> tuple[dict, email.message.Message]:
-    """Return the parsed body and the response headers.
-
-    The headers are returned as the message object rather than a plain dict
-    because HTTP header names are case-insensitive and registries do not agree
-    on casing: GHCR returns docker-content-digest in lower case.
-    """
-    request = urllib.request.Request(url, headers=headers)  # noqa: S310
-    with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
-        return json.loads(response.read().decode("utf-8")), response.headers
 
 
 def registry_token() -> str:
@@ -171,7 +158,7 @@ def cosign_verify(runtime: str, reference: str, identity: str) -> dict:
 
 
 def extract(runtime: str, reference: str, destination: Path) -> None:
-    run([runtime, "pull", "--quiet", reference])
+    pull_image(runtime, reference)
     container = run([runtime, "create", reference])
     try:
         run([runtime, "cp", f"{container}:{BINARY_IN_IMAGE}", str(destination)])
@@ -357,7 +344,7 @@ def main() -> int:
 
     try:
         lock = build(arguments.tag, arguments.variant, runtime)
-    except Failed as error:
+    except (Failed, DownloadError, OSError) as error:
         print(f"REFUSED: {error}", file=sys.stderr)
         return 1
 
