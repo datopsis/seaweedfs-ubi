@@ -13,11 +13,11 @@ Annotated release tags use:
 v<seaweedfs-version>-ubi<ubi-major>-r<YYYYMMDD>.<daily-sequence>
 ```
 
-For example, `v4.57-ubi9-r20261129.1` would identify:
+For example, `v4.57-ubi9-r20261214.1` would identify:
 
 - SeaweedFS `4.57`;
 - the UBI 9 runtime product line;
-- a Datopsis container release created on 2026-11-09 UTC; and
+- a Datopsis container release created on 2026-12-14 UTC; and
 - the first container release created on that UTC date.
 
 The `r` distinguishes this project's container release from an upstream
@@ -150,7 +150,7 @@ daily sequence; never fill an older gap or reuse a failed or withdrawn tag.
 
 The first release publishes only:
 
-- the immutable release tag, such as `v4.57-ubi9-r20261129.1`; and
+- the immutable release tag, such as `v4.57-ubi9-r20261214.1`; and
 - an immutable `sha-<short-commit>` traceability tag.
 
 Mutable tags such as `latest`, `stable`, `4`, or `4.57` are not published. They

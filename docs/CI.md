@@ -3,14 +3,15 @@
 CI runs deterministic repository validation and a native image matrix on AMD64
 and ARM64. A green matrix demonstrates the listed tests on GitHub-hosted Ubuntu
 runners for the reviewed development image. It is not release-image, RHEL,
-OpenShift, multi-host, vulnerability-gate, release-SBOM, provenance, or signing
+OpenShift, multi-host, release-SBOM, provenance, or signing
 evidence.
 
 The 4.53 inventories are historical. The current 4.57 upgrade, shipped Go
 build version and paired evaluator results are recorded in
-[UPGRADE-4.57.md](UPGRADE-4.57.md). Image inventories remain report-only in
-this workflow; a green matrix does not mean the vulnerability evaluator admits
-the image. There are no new exceptions or gate changes.
+[UPGRADE-4.57.md](UPGRADE-4.57.md). Each native job runs the unchanged paired
+vulnerability evaluator against its complete Grype and Trivy reports after the
+runtime suites. A rejection fails the native matrix. #82 adds repository-aware
+RPM fix availability; no exception is introduced here.
 
 ## Triggers and authority
 

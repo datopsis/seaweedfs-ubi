@@ -238,8 +238,8 @@ Container releases will use annotated tags in this form:
 v<seaweedfs-version>-ubi<ubi-major>-r<YYYYMMDD>.<daily-sequence>
 ```
 
-For example, `v4.57-ubi9-r20261129.1` identifies SeaweedFS 4.57 on the UBI 9
-product line and the first Datopsis container release created on 2026-11-09
+For example, `v4.57-ubi9-r20261214.1` identifies SeaweedFS 4.57 on the UBI 9
+product line and the first Datopsis container release created on 2026-12-14
 UTC. The example is not a published release.
 
 Image releases and repository revisions are deliberately separate. Production
