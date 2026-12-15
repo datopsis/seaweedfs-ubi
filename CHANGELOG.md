@@ -10,6 +10,19 @@ only to published container images; repository-only changes remain under
 
 ## [Unreleased]
 
+### Added
+
+- Document remote signing as a supported feature with documented limits, per
+  the 2026-11-11 owner decision: a how-to for Lakekeeper and PyIceberg, and
+  flow, verification-boundary, and trust-boundary diagrams. Remote signing is
+  **not** a table-isolation control on SeaweedFS. SeaweedFS 4.53 did not verify
+  the `DeleteObjects` request body against the signature; fixed in SeaweedFS
+  4.55; upgrade. A new native-CI suite, `tests/signature-coverage.sh`, changes
+  one SigV4 canonical-request component at a time after signing on the
+  separated-role topology and asserts that each change is rejected, so the
+  fix cannot silently regress. The security policy, threat model (TM-16),
+  control worksheet, and support matrix record the limit.
+
 ### Changed
 
 - Refresh the digest-pinned UBI Minimal and Micro inputs to the current UBI 9.9

@@ -69,6 +69,18 @@ re-verified at every version bump.
   read-signing paths exist in source. We have not qualified a read-JWT S3
   deployment. **Network isolation remains mandatory**; `-whiteList` does not
   protect volume reads. See [TLS and the boundary between the roles](docs/TLS.md).
+- **Remote signing does not isolate tables.** With Iceberg REST remote signing
+  (for example Lakekeeper's sign endpoint), a catalog approves each S3 request
+  and signs it with the warehouse's own credential, so every request runs with
+  that credential's authority. SeaweedFS 4.53 did not verify the `DeleteObjects`
+  request body against the signature; fixed in SeaweedFS 4.55; upgrade.
+  `tests/signature-coverage.sh` asserts that a request changed after signing is
+  rejected for the method, path, query, signed headers, added unsigned `x-amz-*`
+  headers, the declared payload hash, and `PutObject`, `UploadPart`, and
+  `DeleteObjects` bodies. Remote signing stays a supported feature with
+  documented limits; it is **not** a table-isolation control. Scope each signer
+  identity to one bucket and one trust domain. See
+  [remote signing](docs/REMOTE-SIGNING.md).
 - **Bucket safety defaults remain explicit.** Upstream 4.53 now defaults
   `allowDeleteBucketNotEmpty` to `false`, agreeing with this image's guard.
   Upstream still enables `autoCreateBucket`; this image disables it so a typo
@@ -115,8 +127,9 @@ proxy/NAT limitations are in [`docs/USE-CASES.md`](docs/USE-CASES.md).
 
 Every guard above is implemented and exercised: `tests/smoke.sh` asserts each
 refusal and its diagnostic, `tests/cluster.sh` asserts the default per-role
-listener sets from running containers, and `tests/inter-component.sh` measures
-the `security.toml` boundary. Real-host and platform qualification remain future
+listener sets from running containers, `tests/inter-component.sh` measures
+the `security.toml` boundary, and `tests/signature-coverage.sh` asserts that the
+gateway rejects signed S3 requests changed after signing. Real-host and platform qualification remain future
 work; container tests are not evidence for those environments.
 
 ## Scanner results require context
