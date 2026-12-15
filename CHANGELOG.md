@@ -36,6 +36,13 @@ only to published container images; repository-only changes remain under
 
 ### Fixed
 
+- Stack Phase A on SeaweedFS 4.57 and #82. Require native gRPC host verification,
+  wrong-SAN rejection and restored valid controls. Record the upstream per-target
+  gap as an exact-outcome canary and documented interim trust, per owner policy.
+  Clean up failed-control buckets and wait for registered storage capacity before
+  positive object controls. Budget bounded fixture volume slots for internal
+  layouts as well as object-test collections.
+
 - Gate native Trivy and Grype HIGH/CRITICAL fixes on availability in the exact
   pinned UBI base's repositories for each architecture. Defer only RPM fixes
   proven unavailable, retaining vendor versions in summaries and evidence;
@@ -74,6 +81,12 @@ only to published container images; repository-only changes remain under
   initial separated-role readiness, using the existing bounded recovery probe.
 
 ### Added
+
+- Added a native amd64/arm64 Phase A TLS qualification matrix, isolated role
+  identities, strict profile preflight, and per-listener certificate/plaintext
+  probes. Retained exact-outcome native gRPC identity canaries as blockers;
+  Phase A is not complete. See [scope and evidence](docs/TLS-PHASE-A.md).
+  The upstream binary, image contents and default runtime are unchanged.
 
 - Traced existing lock, assembly, and runtime guard suites to matching L3
   requirements; added standalone S3-auth refusal and per-process capability,
