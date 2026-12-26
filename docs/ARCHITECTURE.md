@@ -1,8 +1,8 @@
 # Architecture
 
 Size figures below are historical measurements of the 4.46 development image,
-not the new 4.57 image. The selected variant and unchanged-byte acquisition
-policy remain; see [4.57 qualification](UPGRADE-4.57.md) for current measurements.
+not the new 4.59 image. The selected variant and unchanged-byte acquisition
+policy remain; see [4.59 qualification](UPGRADE-4.59.md) for current measurements.
 
 What is in the image, what runs when it starts, how the roles reach each other,
 and where the trust boundaries fall.

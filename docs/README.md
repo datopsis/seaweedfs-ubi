@@ -1198,3 +1198,7 @@ The current 4.53 to 4.57 upgrade is tracked in
 catalog credential vending qualification. Earlier source reviews and checked
 work items do not establish 4.57 behavior; final native CI and the unchanged
 vulnerability evaluator determine the recorded development result.
+
+The owner-scoped 4.57 to 4.59 upgrade is tracked in
+[UPGRADE-4.59.md](UPGRADE-4.59.md). Its binary measurements supersede the
+4.57 selection above; every existing security gate remains blocking.

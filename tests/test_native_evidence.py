@@ -22,8 +22,8 @@ class NativeEvidenceTests(unittest.TestCase):
         for suite in SUITES:
             with self.subTest(suite=suite):
                 command = f"run: bash tests/{suite}.sh"
-                # The upgrade suite must pass for both frozen historical baselines.
-                self.assertEqual(workflow.count(command), 2 if suite == "upgrade" else 1)
+                # The upgrade suite must pass for all three frozen historical baselines.
+                self.assertEqual(workflow.count(command), 3 if suite == "upgrade" else 1)
                 self.assertLess(workflow.rindex(command), record_step)
 
     def records(self):

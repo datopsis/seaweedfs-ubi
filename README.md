@@ -27,7 +27,7 @@ evidence.
 
 - Repository and image: `seaweedfs-ubi`
 - Planned image location: `ghcr.io/datopsis/seaweedfs-ubi`
-- Current SeaweedFS version: `4.57`
+- Current SeaweedFS version: `4.59`
 - Initial UBI major line: `9`
 - Upstream license: Apache License 2.0
 
