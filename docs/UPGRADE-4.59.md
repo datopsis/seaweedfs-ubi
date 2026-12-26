@@ -139,7 +139,8 @@ must establish the result on each architecture.
 
 ## Qualification and limits
 
-Local deterministic qualification stopped at **143/145** passing tests. The
+At initial head `5d707bde79efabb9520c68d8895861ae12cecb28`, local deterministic
+qualification stopped at **143/145** passing tests. The
 same two affected test modules pass **21/21** tests on main
 `5a6bb91a7f721d7225b1876b52a49ece163c5186` in an isolated worktree:
 
@@ -152,16 +153,20 @@ same two affected test modules pass **21/21** tests on main
   lock. Main admits it; the proposed 4.59 lock correctly returns exit 1:
   `REFUSED: tag SeaweedFS version '4.57' does not equal the artifact lock version '4.59'`.
 
-These are repository-test coupling failures, not observed changes in upstream
-runtime behavior. Existing tests and assertions are untouched. The coordinator
-must resolve the unchanged-test constraint before native PR qualification.
+These were repository-test coupling failures, not observed changes in upstream
+runtime behavior. The coordinator approved only changing the successful CLI
+case's supplied/expected tag from 4.57 to 4.59 and the expected upgrade count
+from two to three (with its explanatory comment). Negative cases and all
+security assertions remain unchanged. Final checks must pass on that revision.
 Artifact-lock checks and all 14 fail-closed lock cases pass; workflow YAML,
-LF checks, and the generated requirement trace pass. Full runtime, scanner,
-RPM, STS, signature, strict TLS, and cold-upgrade qualification have not run.
+LF checks, and the generated requirement trace pass. At that head, native CI subsequently passed on both architectures: paired
+vulnerability admission, all runtime suites, STS 81/81, signature coverage
+52/52, and each cold-upgrade/rollback path 7/7. The upgrade PR records final-head
+results separately.
 
 The upgrade PR records final native results; pending or failed checks do not
-qualify this revision. Every existing gate and assertion remains
-blocking and unchanged, including STS (81 assertions), signature coverage
+qualify this revision. Every existing gate remains blocking; apart from the
+two approved fixture updates above, assertions are unchanged, including STS (81 assertions), signature coverage
 (52 assertions), verify_server_host, mq.broker refusal, and TLS 1.3-only tests.
 The historical 4.46 and 4.53 cold upgrades remain; a byte-for-byte copy of the
 main-branch 4.57 lock adds a 4.57 to 4.59 cold-upgrade and backup rollback run
@@ -175,3 +180,14 @@ backend, release candidate, production credential vending, FIPS, or STIG
 claim follows. Cosign identity verification is preserved; upstream
 provenance/SBOM attestation predicates remain unverified. Release tarballs
 still publish no signatures or secure checksum manifest and are not admitted.
+
+
+## TLS baseline comparison
+
+Main's latest CI [run 51906162874](https://github.com/datopsis/seaweedfs-ubi/actions/runs/51906162874)
+at `5a6bb91a7f721d7225b1876b52a49ece163c5186` retains native AMD64 and ARM64 TLS
+artifacts with `phase_a_complete=false`, 193 PASS rows and one CANARY each.
+Main's unchanged profile permits TLS 1.2 through TLS 1.3. The initial PR run has
+the same results. This is pre-existing, not a 4.59 regression, and is left
+unchanged in this packaging upgrade. The coordinator places TLS 1.3 enforcement
+at the integration layer; that layer is not qualified by this repository's CI.
