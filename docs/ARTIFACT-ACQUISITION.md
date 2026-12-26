@@ -176,7 +176,32 @@ fallback for an environment where pulling and verifying an image is impractical.
 
 ## Verified evidence for the current lock
 
-The proposed 4.57 `large_disk` lock awaits coordinator review. Native GitHub
+The proposed 4.59 `large_disk` lock awaits coordinator review. Native GitHub
+Actions [run 51908047737](https://github.com/datopsis/seaweedfs-ubi/actions/runs/51908047737)
+ran the unchanged `scripts/update-lock.py` independently on AMD64 and ARM64.
+Both verified the index and both architecture signatures, cross-checked the
+certificate commit against tag `4.59`, and measured identical per-architecture
+binary hashes, sizes, and static linkage. Their native version strings are
+combined in the proposed lock without emulation.
+
+- Index: `sha256:8260decb7d67226b8faf90b17c95f8eee31a5ab1768a19e8eaa5de00d7583746`.
+- Commit: `60e76eee9075655a9020b59f1251431b2241f40a`.
+- Certificate workflow: `container_release_unified.yml@refs/tags/4.59`.
+- Rekor log index: `4525832896`.
+
+Both native binaries report `version 8000GB 4.59 60e76eee9 linux <architecture>`
+and embed **go1.27.5** and **golang.org/x/net v0.65.0**, read with
+`go version -m`. Neither needs dynamic libraries or glibc. See
+[the 4.59 record](UPGRADE-4.59.md) for exact architecture digests, advisory
+thresholds, release-note review, PR qualification, and remaining limits.
+Upstream provenance/SBOM attestation predicates remain unverified. The
+historical publication review above is not a fresh qualification of defaults
+or supported APIs; the 4.59 release asset metadata still lists no signature
+or secure checksum manifest. No tarball is admitted.
+
+### Historical 4.57 acquisition
+
+The previous 4.57 `large_disk` lock was measured by native GitHub
 Actions [run 49296864571](https://github.com/datopsis/seaweedfs-ubi/actions/runs/49296864571)
 ran `scripts/update-lock.py` independently on AMD64 and ARM64. Both verified
 Cosign signatures for the index and both architecture manifests against the
