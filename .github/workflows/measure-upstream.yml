@@ -1,0 +1,99 @@
+name: Measure upstream Path B
+
+on:
+  push:
+    branches:
+      - room/seaweedfs-ubi-upgrade-to-4-59-5fch
+    paths:
+      - .github/workflows/measure-upstream.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: verified upstream build information (${{ matrix.architecture }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+            machine: x86_64
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      CONTAINER_RUNTIME: podman
+      ARCHITECTURE: ${{ matrix.architecture }}
+      EXPECTED_MACHINE: ${{ matrix.machine }}
+      EVIDENCE: ${{ runner.temp }}/upstream-measurement
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Confirm native architecture
+        run: test "$(uname -m)" = "${EXPECTED_MACHINE}"
+
+      - name: Set up pinned Go to read binary build information
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.1"
+          check-latest: false
+          cache: false
+
+      - name: Verify publisher and propose the 4.59 large_disk lock
+        run: |
+          mkdir -p "${EVIDENCE}"
+          python3 scripts/update-lock.py --tag 4.59 --variant large_disk \
+            --output "${EVIDENCE}/seaweedfs.lock.json"
+          python3 .github/scripts/check_artifact_lock.py "${EVIDENCE}/seaweedfs.lock.json"
+
+      - name: Read embedded toolchain and dependencies from the verified native binary
+        run: |
+          python3 - <<'PYTHON'
+          import importlib.util
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          spec = importlib.util.spec_from_file_location("update_lock", "scripts/update-lock.py")
+          update = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(update)
+          evidence = Path(os.environ["EVIDENCE"])
+          lock = json.loads((evidence / "seaweedfs.lock.json").read_text())
+          architecture = os.environ["ARCHITECTURE"]
+          digest = lock["architectures"][architecture]["manifestDigest"]
+          reference = f"{update.REPOSITORY}@{digest}"
+          binary = evidence / "weed"
+          update.extract("podman", reference, binary)
+          info = subprocess.check_output(["go", "version", "-m", str(binary)], text=True)
+          (evidence / "go-build-info.txt").write_text(info)
+          print("Index:", lock["acquisition"]["indexDigest"])
+          print("Architecture:", architecture, "manifest:", digest)
+          print(info)
+          binary.unlink()
+          PYTHON
+
+      - name: Retain verified lock and embedded build information
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-4.59-${{ matrix.architecture }}-measurement
+          path: ${{ runner.temp }}/upstream-measurement/*.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Retain full Go build information
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-4.59-${{ matrix.architecture }}-go-build-info
+          path: ${{ runner.temp }}/upstream-measurement/go-build-info.txt
+          if-no-files-found: error
+          retention-days: 14
