@@ -163,7 +163,7 @@ class ReleaseTagValidationTests(unittest.TestCase):
             [
                 sys.executable,
                 str(validator),
-                "v4.57-ubi9-r20260918.1",
+                "v4.59-ubi9-r20260918.1",
                 "--lock",
                 str(root / "artifacts" / "seaweedfs.lock.json"),
                 "--containerfile",
@@ -178,7 +178,7 @@ class ReleaseTagValidationTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)["tag"], "v4.57-ubi9-r20260918.1")
+        self.assertEqual(json.loads(result.stdout)["tag"], "v4.59-ubi9-r20260918.1")
 
 
 if __name__ == "__main__":

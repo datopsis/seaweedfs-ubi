@@ -6,8 +6,8 @@ runners for the reviewed development image. It is not release-image, RHEL,
 OpenShift, multi-host, release-SBOM, or signing evidence. The native image gate
 is scoped to these development images, not a release candidate.
 
-The 4.53 inventories are historical. The current 4.57 upgrade and binary
-measurements are recorded in [UPGRADE-4.57.md](UPGRADE-4.57.md). Each native job
+The 4.53 inventories are historical. The current 4.59 upgrade and binary
+measurements are recorded in [UPGRADE-4.59.md](UPGRADE-4.59.md). Each native job
 runs the repository-aware paired vulnerability evaluator before runtime suites.
 Only RPM fixes proven unavailable in the exact pinned native UBI repositories
 are deferred; query/evidence failures and fixed non-RPM High/Critical findings
@@ -62,15 +62,15 @@ The pinned Syft step retains SPDX inventories for the native UBI Minimal trust
 source and UBI Micro runtime base alongside the final image SBOM in each
 `development-image-<architecture>-spdx` artifact. It records each base's libgcc
 version without changing the base contents. The selected base index and
-architecture digests are documented in [the upgrade record](UPGRADE-4.57.md).
+architecture digests are documented in [the upgrade record](UPGRADE-4.59.md).
 
 The native matrix uses `ubuntu-24.04` for AMD64 and `ubuntu-24.04-arm` for
 ARM64. Each job checks `uname -m` before acquisition, and checks the assembled
 image architecture before running it. The jobs do not install emulators.
 
-Each native job also acquires the signed historical 4.46 and 4.53 lock fixtures,
+Each native job also acquires the signed historical 4.46, 4.53, and 4.57 lock fixtures,
 builds them with the current packaging, and exercises each cold upgrade and complete
-backup rollback described in [the upgrade record](UPGRADE-4.57.md). This is a
+backup rollback described in [the upgrade record](UPGRADE-4.59.md). This is a
 one-host, LevelDB2 development test, not a rolling or multi-filer upgrade claim.
 
 After all native suites pass, each job retains a machine-readable development

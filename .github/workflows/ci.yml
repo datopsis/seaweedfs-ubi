@@ -463,7 +463,7 @@ jobs:
           python3 tests/lib/provenancechecks.py "${inspection}" \
             "${SOURCE_COMMIT}" tests/fixtures/seaweedfs-4.46.lock.json
 
-      - name: Qualify cold 4.46 to 4.57 upgrade and backup rollback
+      - name: Qualify cold 4.46 to 4.59 upgrade and backup rollback
         env:
           UPGRADE_FROM_IMAGE: localhost/seaweedfs-ubi:upgrade-baseline
         run: bash tests/upgrade.sh
@@ -487,9 +487,33 @@ jobs:
           python3 tests/lib/provenancechecks.py "${inspection}" \
             "${SOURCE_COMMIT}" tests/fixtures/seaweedfs-4.53.lock.json
 
-      - name: Qualify cold 4.53 to 4.57 upgrade and backup rollback
+      - name: Qualify cold 4.53 to 4.59 upgrade and backup rollback
         env:
           UPGRADE_FROM_IMAGE: localhost/seaweedfs-ubi:upgrade-457-baseline
+        run: bash tests/upgrade.sh
+
+      - name: Acquire and assemble the locked 4.57 upgrade baseline
+        env:
+          LOCK_FILE: ${{ github.workspace }}/tests/fixtures/seaweedfs-4.57.lock.json
+          BUNDLE_DIR: ${{ runner.temp }}/seaweedfs-459-upgrade-baseline
+          IMAGE: localhost/seaweedfs-ubi:upgrade-459-baseline
+        run: |
+          python3 .github/scripts/check_artifact_lock.py "${LOCK_FILE}"
+          bash scripts/fetch-artifacts.sh ${{ matrix.architecture }}
+          bash scripts/build-image.sh ${{ matrix.architecture }}
+
+      - name: Verify 4.57 upgrade baseline provenance against its selected lock
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          inspection="${RUNNER_TEMP}/seaweedfs-459-upgrade-baseline.inspect.json"
+          podman image inspect localhost/seaweedfs-ubi:upgrade-459-baseline > "${inspection}"
+          python3 tests/lib/provenancechecks.py "${inspection}" \
+            "${SOURCE_COMMIT}" tests/fixtures/seaweedfs-4.57.lock.json
+
+      - name: Qualify cold 4.57 to 4.59 upgrade and backup rollback
+        env:
+          UPGRADE_FROM_IMAGE: localhost/seaweedfs-ubi:upgrade-459-baseline
         run: bash tests/upgrade.sh
 
       - name: Record scoped native development evidence

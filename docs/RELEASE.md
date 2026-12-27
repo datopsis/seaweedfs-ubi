@@ -45,7 +45,7 @@ and [verification guide](https://docs.sigstore.dev/cosign/verifying/verify/).
    findings under the existing policy. Native CI enforces the installable-UBI-fix
    policy in SECURITY.md, but development-image results cannot substitute for
    candidate-bound admission. The 4.53 inventories are historical; see
-   [4.57 qualification](UPGRADE-4.57.md) for current evidence.
+   [4.59 qualification](UPGRADE-4.59.md) for current evidence.
    No non-RPM exception is approved and release publication remains disabled.
 3. Run both-architecture, real-host, security, and topology qualification
    against the candidate digest. Complete requirements/control mapping,
